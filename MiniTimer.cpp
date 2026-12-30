@@ -8,9 +8,16 @@
 MiniTimer::MiniTimer(QWidget *parent) : QWidget(parent) {
     // 無邊框 + 永遠置頂 + 不在工作列多一個圖示
     setWindowFlags(Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | Qt::Tool);
-    setAttribute(Qt::WA_StyledBackground);
-    setObjectName("Mini");
+    // 視窗本身透明，只畫裡面那張圓角卡片 → 四個角不會露出直角的白底
+    setAttribute(Qt::WA_TranslucentBackground);
     setCursor(Qt::SizeAllCursor);
+
+    m_card = new QWidget(this);
+    m_card->setObjectName("MiniCard");
+    m_card->setAttribute(Qt::WA_StyledBackground);
+    auto outer = new QHBoxLayout(this);
+    outer->setContentsMargins(0, 0, 0, 0);
+    outer->addWidget(m_card);
 
     m_logo = new QLabel;
     m_logo->setFixedSize(22, 22);
@@ -21,7 +28,7 @@ MiniTimer::MiniTimer(QWidget *parent) : QWidget(parent) {
     m_time = new QLabel("00:00");
     m_time->setFont(Style::monoFont(16, true));
 
-    auto row = new QHBoxLayout(this);
+    auto row = new QHBoxLayout(m_card);
     row->setContentsMargins(10, 8, 12, 8);
     row->setSpacing(10);
     row->addWidget(m_logo);
@@ -47,7 +54,7 @@ void MiniTimer::setRemaining(int seconds) {
 
     // 依目前主題與是否逾時決定顏色
     const Style::Theme &t = Style::current();
-    setStyleSheet(QString("QWidget#Mini { background:%1; border:1px solid %2; border-radius:10px; }")
+    m_card->setStyleSheet(QString("QWidget#MiniCard { background:%1; border:1px solid %2; border-radius:10px; }")
                       .arg(over ? t.overBg.name() : t.panel.name(),
                            over ? t.accent.name() : t.panelBorder.name()));
     m_name->setStyleSheet(QString("color:%1; background:transparent;").arg(t.label.name()));

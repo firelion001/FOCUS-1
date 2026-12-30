@@ -21,6 +21,7 @@ protected:
     void mouseDoubleClickEvent(QMouseEvent *e) override;
 
 private:
+    QWidget *m_card;          // 真正有圓角、有底色的那一塊
     QLabel *m_logo;
     QLabel *m_name;
     QLabel *m_time;
