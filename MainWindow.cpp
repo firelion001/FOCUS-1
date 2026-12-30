@@ -43,6 +43,7 @@
 #include <dwmapi.h>
 #endif
 #include <QPixmap>
+#include <QPainter>
 #include <QStyleHints>
 #include <QGuiApplication>
 
@@ -272,20 +273,126 @@ void MainWindow::reopenTask(TaskItem *t) {
     if (!m_current) selectTask(t);       // 目前沒有在做的任務 → 直接選它
 }
 
+// 垃圾桶小圖示：淺橘色圓底＋橘色線條，依螢幕縮放比例畫，才不會糊
+static QPixmap trashIcon(qreal dpr) {
+    const Style::Theme &t = Style::current();
+    QPixmap pm(QSize(36, 36) * dpr);
+    pm.setDevicePixelRatio(dpr);
+    pm.fill(Qt::transparent);
+    QPainter p(&pm);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.setPen(Qt::NoPen);
+    p.setBrush(t.overBg);
+    p.drawEllipse(QRectF(0, 0, 36, 36));
+    p.setPen(QPen(t.accent, 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    p.setBrush(Qt::NoBrush);
+    p.drawLine(QPointF(11, 12.5), QPointF(25, 12.5));                       // 蓋子
+    const QPointF handle[] = {{15.5, 12.5}, {15.5, 10}, {20.5, 10}, {20.5, 12.5}};
+    p.drawPolyline(handle, 4);                                               // 提把
+    p.drawRoundedRect(QRectF(12.8, 14.5, 10.4, 11.5), 1.5, 1.5);            // 桶身
+    p.drawLine(QPointF(16.3, 17.5), QPointF(16.3, 23));
+    p.drawLine(QPointF(19.7, 17.5), QPointF(19.7, 23));
+    return pm;
+}
+
+// 自訂的刪除確認視窗（取代系統的 QMessageBox，風格跟 app 一致）
+static bool confirmDelete(QWidget *parent, const QString &name, bool running) {
+    const Style::Theme &t = Style::current();
+    QDialog dlg(parent);
+    dlg.setWindowFlags(Qt::Dialog | Qt::FramelessWindowHint);   // 不要系統標題列
+    dlg.setAttribute(Qt::WA_TranslucentBackground);              // 四角透明，只畫圓角卡片
+    dlg.setFixedWidth(340);
+
+    auto card = new QFrame;
+    card->setObjectName("ConfirmCard");
+    auto outer = new QVBoxLayout(&dlg);
+    outer->setContentsMargins(0, 0, 0, 0);
+    outer->addWidget(card);
+
+    // ---- 圖示＋標題 ----
+    auto icon = new QLabel;
+    icon->setFixedSize(36, 36);
+    icon->setPixmap(trashIcon(parent ? parent->devicePixelRatioF() : 1.0));
+    auto title = new QLabel(TR("deleteTask"));
+    title->setFont(Style::monoFont(12, true));
+    auto head = new QHBoxLayout;
+    head->setSpacing(12);
+    head->addWidget(icon);
+    head->addWidget(title);
+    head->addStretch();
+
+    // ---- 任務名稱＋說明 ----
+    auto nameLabel = new QLabel(TR("quoteName").arg(name));
+    nameLabel->setFont(Style::monoFont(11));
+    nameLabel->setWordWrap(true);
+    auto note = new QLabel(running ? TR("delRunning") : TR("delNote"));
+    note->setObjectName("ConfirmNote");
+    note->setFont(Style::monoFont(9));
+    note->setWordWrap(true);
+
+    auto line = new QFrame;
+    line->setObjectName("ConfirmLine");
+    line->setFixedHeight(1);
+
+    // ---- 按鈕：取消（外框）、刪除（橘色）----
+    auto cancelBtn = new QPushButton(TR("cancel"));
+    cancelBtn->setObjectName("ConfirmCancel");
+    auto deleteBtn = new QPushButton(TR("delete"));
+    deleteBtn->setObjectName("ConfirmDelete");
+    for (auto b : {cancelBtn, deleteBtn}) {
+        b->setFont(Style::monoFont(10));
+        b->setCursor(Qt::PointingHandCursor);
+    }
+    cancelBtn->setDefault(true);           // 按 Enter = 取消，比較不會誤刪；Esc 也是取消
+    QObject::connect(cancelBtn, &QPushButton::clicked, &dlg, &QDialog::reject);
+    QObject::connect(deleteBtn, &QPushButton::clicked, &dlg, &QDialog::accept);
+    auto btnRow = new QHBoxLayout;
+    btnRow->setSpacing(8);
+    btnRow->addStretch();
+    btnRow->addWidget(cancelBtn);
+    btnRow->addWidget(deleteBtn);
+
+    auto v = new QVBoxLayout(card);
+    v->setContentsMargins(20, 20, 20, 16);
+    v->setSpacing(0);
+    v->addLayout(head);
+    v->addSpacing(14);
+    v->addWidget(nameLabel);
+    v->addSpacing(4);
+    v->addWidget(note);
+    v->addSpacing(16);
+    v->addWidget(line);
+    v->addSpacing(14);
+    v->addLayout(btnRow);
+
+    QString css = R"(
+QDialog { background:transparent; }
+QFrame#ConfirmCard { background:{panel}; border:1px solid {panelBorder}; border-radius:14px; }
+QLabel { color:{text}; background:transparent; border:none; }
+QLabel#ConfirmNote { color:{label}; }
+QFrame#ConfirmLine { background:{panelBorder}; border:none; }
+QPushButton#ConfirmCancel, QPushButton#ConfirmDelete {
+    min-width:64px; max-width:16777215; min-height:30px; max-height:30px;
+    padding:0 16px; border-radius:6px;
+}
+QPushButton#ConfirmCancel { background:transparent; color:{text}; border:1px solid {controlBorder}; }
+QPushButton#ConfirmCancel:hover { background:{controlHover}; }
+QPushButton#ConfirmDelete { background:{accent}; color:#FFFFFF; border:none; }
+QPushButton#ConfirmDelete:hover { background:#F06A3F; }
+)";
+    css.replace("{panel}", t.panel.name()).replace("{panelBorder}", t.panelBorder.name())
+       .replace("{text}", t.text.name()).replace("{label}", t.label.name())
+       .replace("{controlBorder}", t.controlBorder.name())
+       .replace("{controlHover}", t.controlHover.name()).replace("{accent}", t.accent.name());
+    dlg.setStyleSheet(css);
+
+    return dlg.exec() == QDialog::Accepted;
+}
+
 // 刪除任務（會先跳出確認視窗）
 void MainWindow::deleteTask(TaskItem *t) {
     const bool running = (t == m_current && m_timer->state() != CountdownTimer::Idle);
-    QMessageBox box(this);
-    box.setWindowTitle(TR("deleteTask"));
-    box.setIcon(QMessageBox::Question);
-    box.setText(TR("delConfirm").arg(t->displayName()));
-    if (running) box.setInformativeText(TR("delRunning"));
-    auto yes = box.addButton(TR("delete"), QMessageBox::DestructiveRole);
-    box.addButton(TR("cancel"), QMessageBox::RejectRole);
-    yes->setObjectName("Done");          // 套用橘色按鈕樣式
-    box.setStyleSheet(Style::sheet() + "QMessageBox QPushButton { max-width:16777215; min-width:72px; }");
-    box.exec();
-    if (box.clickedButton() != yes) return;
+    if (!confirmDelete(this, t->displayName(), running)) return;
 
     const bool wasCurrent = (t == m_current);
     if (wasCurrent) {

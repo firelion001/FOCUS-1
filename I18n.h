@@ -104,6 +104,10 @@ inline const QHash<QString, Row> &table() {
                           "This task is being timed. Deleting it stops the timer and the time won't be recorded.",
                           "Tugas ini sedang dihitung. Jika dihapus, timer berhenti dan waktunya tidak dicatat."}},
         {"delete",       {"刪除", "Delete", "Hapus"}},
+        {"delNote",      {"刪除後無法復原，這項任務會從清單移除。",
+                          "This can't be undone. The task will be removed from the list.",
+                          "Tidak bisa dibatalkan. Tugas akan dihapus dari daftar."}},
+        {"quoteName",    {"「%1」", "“%1”", "“%1”"}},
 
         // ---- 歷史紀錄 ----
         {"history",      {"◷ 歷史紀錄", "◷ History", "◷ Riwayat"}},
