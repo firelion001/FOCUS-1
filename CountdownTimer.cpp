@@ -13,8 +13,9 @@ CountdownTimer::CountdownTimer(QObject *parent) : QObject(parent) {
 }
 
 void CountdownTimer::setTarget(int seconds) {
-    if (m_state != Idle) return;
+    // 計時中也能改：拉滑桿調整正在做的任務，剩餘時間會立刻重算
     m_target = qMax(1, seconds);
+    if (remaining() >= 0) m_overtimeNotified = false;   // 改長之後又回到倒數
     emit ticked(remaining());
 }
 

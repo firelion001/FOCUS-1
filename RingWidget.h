@@ -1,7 +1,7 @@
 #pragma once
 #include <QWidget>
 
-// 圓環計時器的「畫面」：只負責畫，不負責計時
+// 左邊的圓環計時器（圖上的 ①）：只負責畫
 class RingWidget : public QWidget {
     Q_OBJECT
 public:
@@ -15,6 +15,6 @@ protected:
     void paintEvent(QPaintEvent *) override;
 
 private:
-    int m_total = 25 * 60;
-    int m_remaining = 25 * 60;
+    int m_total = 45 * 60;
+    int m_remaining = 45 * 60;
 };

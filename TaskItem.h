@@ -1,0 +1,35 @@
+#pragma once
+#include <QWidget>
+
+class QCheckBox;
+class QSlider;
+class QLabel;
+
+// 右邊清單的一列：勾選框 + 名稱 + 指示燈 + 滑桿 + 黑底數字窗
+class TaskItem : public QWidget {
+    Q_OBJECT
+public:
+    explicit TaskItem(const QString &name, int minutes, QWidget *parent = nullptr);
+
+    QString name() const { return m_name; }
+    int minutes() const;
+    bool isDone() const;
+
+    void setActive(bool on);          // 正在計時的那一項
+    void markDone(int actualSeconds); // 完成：記錄實際時間並劃線
+
+signals:
+    void selected(TaskItem *self);    // 點這一列 → 開始計時這項
+    void minutesChanged(int minutes);
+
+protected:
+    void mousePressEvent(QMouseEvent *e) override;
+
+private:
+    QString m_name;
+    QCheckBox *m_check;
+    QSlider *m_slider;
+    QLabel *m_lcd;
+    QLabel *m_dot;
+    QLabel *m_result;
+};

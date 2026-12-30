@@ -12,7 +12,7 @@ public:
 
     explicit CountdownTimer(QObject *parent = nullptr);
 
-    void setTarget(int seconds);     // 設定預估秒數（只在 Idle 時有效）
+    void setTarget(int seconds);     // 設定預估秒數（計時中也可調整）
     void start();                    // 開始或繼續
     void pause();                    // 暫停
     void reset();                    // 歸零，回到 Idle

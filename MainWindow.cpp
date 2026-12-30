@@ -1,123 +1,210 @@
 #include "MainWindow.h"
 #include "CountdownTimer.h"
 #include "RingWidget.h"
-#include <QSpinBox>
+#include "TaskItem.h"
+#include "MiniTimer.h"
+#include "Style.h"
 #include <QPushButton>
 #include <QLabel>
 #include <QHBoxLayout>
 #include <QVBoxLayout>
+#include <QScrollArea>
+#include <QInputDialog>
+#include <QLineEdit>
 #include <QApplication>
-#include <QMessageBox>
+#include <QScreen>
+#include <QDebug>
 
 MainWindow::MainWindow(QWidget *parent) : QWidget(parent) {
-    setWindowTitle("FOCUS-1 計時器");
-    setStyleSheet(R"(
-        QWidget { background:#E4E4E1; color:#2C2C2A; font-size:14px; }
-        QPushButton { background:#F4F4F1; border:1px solid #9A9A94; border-radius:5px;
-                      min-width:72px; min-height:32px; }
-        QPushButton:hover { background:#FFFFFF; }
-        QPushButton:disabled { color:#B4B2A9; border-color:#C9C9C4; }
-        QPushButton#Finish { background:#E8572A; color:white; border:none; }
-        QSpinBox { background:#141414; color:#F1F1EC; border-radius:4px; padding:4px; }
-    )");
+    setWindowTitle("FOCUS-1");
+    setObjectName("Outer");
+    setAttribute(Qt::WA_StyledBackground);
+    setStyleSheet(Style::Sheet);
+    resize(820, 480);
 
     m_timer = new CountdownTimer(this);
+    m_mini = new MiniTimer;            // 獨立的頂層視窗
+
+    // ================= 外框面板 =================
+    auto panel = new QWidget;
+    panel->setObjectName("Panel");
+    panel->setAttribute(Qt::WA_StyledBackground);
+    auto outer = new QVBoxLayout(this);
+    outer->setContentsMargins(16, 16, 16, 16);
+    outer->addWidget(panel);
+
+    // ---- 最上排：FOCUS-1（左）＋ 小視窗按鈕 ④（右）----
+    auto title = new QLabel("FOCUS-1");
+    title->setProperty("role", "caption");
+    title->setFont(Style::monoFont(10));
+    auto miniBtn = new QPushButton("⧉ MINI");
+    miniBtn->setObjectName("MiniBtn");
+    miniBtn->setFont(Style::monoFont(10));
+    miniBtn->setCursor(Qt::PointingHandCursor);
+    miniBtn->setToolTip("開啟置頂小視窗");
+
+    auto header = new QHBoxLayout;
+    header->addWidget(title);
+    header->addStretch();
+    header->addWidget(miniBtn);
+
+    // ---- 左邊：圓環 ① ＋ 兩個按鈕 ③ ----
     m_ring = new RingWidget;
 
-    // 設定預估分鐘
-    m_minutes = new QSpinBox;
-    m_minutes->setRange(1, 180);
-    m_minutes->setValue(25);
-    m_minutes->setSuffix(" 分鐘");
+    m_pauseBtn = new QPushButton("▶");
+    m_pauseBtn->setFont(Style::monoFont(12));
+    m_pauseBtn->setToolTip("開始／暫停");
+    m_doneBtn = new QPushButton("✓");
+    m_doneBtn->setObjectName("Done");
+    m_doneBtn->setFont(Style::monoFont(13, true));
+    m_doneBtn->setToolTip("完成並記錄時間");
 
-    m_startBtn  = new QPushButton("開始");
-    m_finishBtn = new QPushButton("完成");
-    m_finishBtn->setObjectName("Finish");
-    m_resetBtn  = new QPushButton("重設");
+    auto btns = new QHBoxLayout;
+    btns->setSpacing(10);
+    btns->addStretch();
+    btns->addWidget(m_pauseBtn);
+    btns->addWidget(m_doneBtn);
+    btns->addStretch();
 
-    m_result = new QLabel("設定時間後按「開始」");
-    m_result->setAlignment(Qt::AlignCenter);
+    auto left = new QVBoxLayout;
+    left->setSpacing(16);
+    left->addWidget(m_ring, 1);
+    left->addLayout(btns);
 
-    auto setRow = new QHBoxLayout;
-    setRow->addStretch();
-    setRow->addWidget(new QLabel("預估："));
-    setRow->addWidget(m_minutes);
-    setRow->addStretch();
+    // ---- 右邊：任務清單 ② ＋ NEW TASK ----
+    auto listHost = new QWidget;
+    m_taskLayout = new QVBoxLayout(listHost);
+    m_taskLayout->setContentsMargins(0, 0, 0, 0);
+    m_taskLayout->setSpacing(14);
+    m_taskLayout->addStretch();
 
-    auto btnRow = new QHBoxLayout;
-    btnRow->addStretch();
-    btnRow->addWidget(m_startBtn);
-    btnRow->addWidget(m_finishBtn);
-    btnRow->addWidget(m_resetBtn);
-    btnRow->addStretch();
+    auto scroll = new QScrollArea;
+    scroll->setWidget(listHost);
+    scroll->setWidgetResizable(true);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 
-    auto layout = new QVBoxLayout(this);
-    layout->setContentsMargins(24, 24, 24, 24);
-    layout->setSpacing(16);
-    layout->addLayout(setRow);
-    layout->addWidget(m_ring, 1);
-    layout->addLayout(btnRow);
-    layout->addWidget(m_result);
+    auto newBtn = new QPushButton("+ NEW TASK");
+    newBtn->setObjectName("NewTask");
+    newBtn->setFont(Style::monoFont(10));
+    newBtn->setCursor(Qt::PointingHandCursor);
 
-    // ---- 訊號與槽 ----
-    // 改分鐘數 → 告訴計時邏輯和畫面
-    connect(m_minutes, &QSpinBox::valueChanged, this, [this](int m) {
-        m_timer->setTarget(m * 60);
-        m_ring->setTotal(m * 60);
-    });
-    // 計時邏輯每次更新 → 畫面重畫
+    auto right = new QVBoxLayout;
+    right->addWidget(scroll, 1);
+    right->addWidget(newBtn);
+
+    // ---- 組合 ----
+    auto body = new QHBoxLayout;
+    body->setSpacing(40);
+    body->addLayout(left, 5);
+    body->addLayout(right, 6);
+
+    auto panelLayout = new QVBoxLayout(panel);
+    panelLayout->setContentsMargins(28, 20, 28, 24);
+    panelLayout->setSpacing(12);
+    panelLayout->addLayout(header);
+    panelLayout->addLayout(body, 1);
+
+    // ================= 訊號與槽 =================
+    // 計時邏輯每次更新 → 圓環和小視窗一起更新
     connect(m_timer, &CountdownTimer::ticked, m_ring, &RingWidget::setRemaining);
-    // 剛好逾時 → 提醒一次
+    connect(m_timer, &CountdownTimer::ticked, m_mini, &MiniTimer::setRemaining);
+    connect(m_timer, &CountdownTimer::stateChanged, this, &MainWindow::updateButtons);
     connect(m_timer, &CountdownTimer::overtimeStarted, this, [this] {
         QApplication::beep();
-        QApplication::alert(this);          // 工作列圖示閃爍
-        m_result->setText("已超過預估時間，開始正數計時");
-    });
-    connect(m_timer, &CountdownTimer::stateChanged, this, &MainWindow::updateButtons);
-
-    connect(m_startBtn,  &QPushButton::clicked, this, &MainWindow::onStartPause);
-    connect(m_finishBtn, &QPushButton::clicked, this, &MainWindow::onFinish);
-    connect(m_resetBtn,  &QPushButton::clicked, this, [this] {
-        m_timer->reset();
-        m_result->setText("已重設");
+        QApplication::alert(this);       // 工作列圖示閃爍提醒
     });
 
-    m_timer->setTarget(m_minutes->value() * 60);
-    m_ring->setTotal(m_minutes->value() * 60);
+    connect(m_pauseBtn, &QPushButton::clicked, this, &MainWindow::startPause);
+    connect(m_doneBtn,  &QPushButton::clicked, this, &MainWindow::finishCurrent);
+    connect(newBtn,     &QPushButton::clicked, this, &MainWindow::addTask);
+    connect(miniBtn,    &QPushButton::clicked, this, &MainWindow::toggleMini);
+    connect(m_mini, &MiniTimer::restoreRequested, this, [this] {
+        m_mini->hide();
+        showNormal();
+        raise();
+        activateWindow();
+    });
+
+    // ================= 範例任務 =================
+    selectTask(createTask("機統習題 Ch4", 45));
+    createTask("Qt 專題 UI", 40);
+    createTask("洗衣服", 15);
     updateButtons();
-    resize(360, 480);
 }
 
-void MainWindow::onStartPause() {
-    if (m_timer->state() == CountdownTimer::Running) {
-        m_timer->pause();
-        m_result->setText("已暫停");
-    } else {
-        m_timer->start();
-        m_result->setText("計時中…");
+TaskItem *MainWindow::createTask(const QString &name, int minutes) {
+    auto t = new TaskItem(name, minutes);
+    m_taskLayout->insertWidget(m_taskLayout->count() - 1, t);   // 插在 stretch 前面
+
+    connect(t, &TaskItem::selected, this, &MainWindow::selectTask);
+    connect(t, &TaskItem::minutesChanged, this, [this, t](int m) {
+        if (t != m_current) return;
+        m_timer->setTarget(m * 60);     // 正在計時的那項改時間 → 立刻生效
+        m_ring->setTotal(m * 60);
+    });
+    return t;
+}
+
+void MainWindow::selectTask(TaskItem *t) {
+    if (t == m_current) return;
+    if (m_current) m_current->setActive(false);
+
+    m_current = t;
+    m_timer->reset();                   // 換任務就重新計時
+    if (t) {
+        t->setActive(true);
+        m_timer->setTarget(t->minutes() * 60);
+        m_ring->setTotal(t->minutes() * 60);
+        m_mini->setTaskName(t->name());
     }
+    updateButtons();
 }
 
-void MainWindow::onFinish() {
-    int estimate = m_timer->target();
-    int actual = m_timer->finish();
-    int diff = actual - estimate;
+void MainWindow::startPause() {
+    if (!m_current) return;
+    if (m_timer->state() == CountdownTimer::Running) m_timer->pause();
+    else                                            m_timer->start();
+}
 
-    // 之後在這裡把 estimate、actual 寫進 SQLite，給智慧預估使用
-    auto fmt = [](int s) {
-        return QString("%1:%2").arg(qAbs(s) / 60, 2, 10, QChar('0'))
-                               .arg(qAbs(s) % 60, 2, 10, QChar('0'));
-    };
-    m_result->setText(QString("預估 %1，實際 %2（%3%4）")
-                          .arg(fmt(estimate), fmt(actual),
-                               diff >= 0 ? "+" : "-", fmt(diff)));
+void MainWindow::finishCurrent() {
+    if (!m_current || m_timer->state() == CountdownTimer::Idle) return;
+
+    const int estimate = m_timer->target();
+    const int actual = m_timer->finish();
+    m_current->markDone(actual);
+    // TODO：把 estimate、actual 寫進 SQLite，給智慧預估使用
+    qDebug() << m_current->name() << "estimate" << estimate << "s, actual" << actual << "s";
+
+    m_current = nullptr;
+    // 自動跳到下一個還沒完成的任務
+    for (int i = 0; i < m_taskLayout->count(); ++i) {
+        auto next = qobject_cast<TaskItem *>(m_taskLayout->itemAt(i)->widget());
+        if (next && !next->isDone()) { selectTask(next); return; }
+    }
+    updateButtons();
+}
+
+void MainWindow::addTask() {
+    bool ok = false;
+    const QString name = QInputDialog::getText(this, "New task", "任務名稱：",
+                                               QLineEdit::Normal, "", &ok);
+    if (ok && !name.trimmed().isEmpty())
+        createTask(name.trimmed(), 25);   // 之後改成帶入智慧預估的建議時間
+}
+
+void MainWindow::toggleMini() {
+    if (m_mini->isVisible()) { m_mini->hide(); return; }
+    // 放在螢幕右上角
+    const QRect screen = QApplication::primaryScreen()->availableGeometry();
+    m_mini->adjustSize();
+    m_mini->move(screen.right() - m_mini->width() - 24, screen.top() + 24);
+    m_mini->show();
+    showMinimized();                      // 主視窗縮小，只留小視窗
 }
 
 void MainWindow::updateButtons() {
-    auto st = m_timer->state();
-    m_startBtn->setText(st == CountdownTimer::Running ? "暫停"
-                        : st == CountdownTimer::Paused ? "繼續" : "開始");
-    m_finishBtn->setEnabled(st != CountdownTimer::Idle);
-    m_resetBtn->setEnabled(st != CountdownTimer::Idle);
-    m_minutes->setEnabled(st == CountdownTimer::Idle);   // 計時中不能改時間
+    const auto st = m_timer->state();
+    m_pauseBtn->setText(st == CountdownTimer::Running ? "❚❚" : "▶");
+    m_pauseBtn->setEnabled(m_current != nullptr);
+    m_doneBtn->setEnabled(m_current != nullptr && st != CountdownTimer::Idle);
 }

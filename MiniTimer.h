@@ -1,0 +1,26 @@
+#pragma once
+#include <QWidget>
+
+class QLabel;
+
+// 懸浮小視窗（圖上的 ④）：無邊框、永遠置頂、可拖曳，雙擊回到主視窗
+class MiniTimer : public QWidget {
+    Q_OBJECT
+public:
+    explicit MiniTimer(QWidget *parent = nullptr);
+    void setTaskName(const QString &name);
+    void setRemaining(int seconds);
+
+signals:
+    void restoreRequested();   // 雙擊時發出：請主視窗回來
+
+protected:
+    void mousePressEvent(QMouseEvent *e) override;
+    void mouseMoveEvent(QMouseEvent *e) override;
+    void mouseDoubleClickEvent(QMouseEvent *e) override;
+
+private:
+    QLabel *m_name;
+    QLabel *m_time;
+    QPoint m_dragOffset;
+};
