@@ -23,7 +23,18 @@ void RingWidget::paintEvent(QPaintEvent *) {
     // 1. 外圈底盤（淺色圓 + 細邊）
     p.setPen(QPen(Style::DialLine, 1.2));
     p.setBrush(Style::Dial);
-    p.drawEllipse(QPointF(0, 0), 110, 110);
+    p.drawEllipse(QPointF(0, 0), 117, 117);
+
+    // 1.5 刻度：60 格，每 5 格（＝每 5 分鐘位置）一條長的
+    //     每畫一條就把畫布轉 6 度，轉完 360 度剛好回到原位
+    p.save();
+    for (int i = 0; i < 60; ++i) {
+        const bool major = (i % 5 == 0);
+        p.setPen(QPen(Style::Label, major ? 1.8 : 0.9, Qt::SolidLine, Qt::RoundCap));
+        p.drawLine(QPointF(0, -114), QPointF(0, major ? -105 : -109));
+        p.rotate(6);
+    }
+    p.restore();
 
     // 2. 灰色軌道
     const QRectF ring(-94, -94, 188, 188);

@@ -43,7 +43,20 @@ QCheckBox::indicator {
 }
 QCheckBox::indicator:checked { background:#E8572A; border-color:#E8572A; }
 
-QSlider { background:transparent; }
+QSpinBox[role="lcd"] {
+    background:#141414; color:#F1F1EC; border:1px solid #141414; border-radius:4px;
+    padding:4px 0; selection-background-color:#E8572A;
+}
+QSpinBox[role="lcd"]:focus { border:1px solid #E8572A; }
+QSpinBox[role="lcd"]:disabled { background:#6B6B66; color:#D3D3CE; border-color:#6B6B66; }
+
+QDialog { background:#EDEDEA; }
+QDialog QLineEdit, QDialog QSpinBox {
+    background:#FFFFFF; border:1px solid #9A9A94; border-radius:4px; padding:4px 6px; min-height:22px;
+}
+QDialog QPushButton { max-width:16777215; min-width:72px; }
+
+QSlider { background:transparent; min-height:28px; }
 QSlider::groove:horizontal { height:4px; background:#D3D3CE; border-radius:2px; }
 QSlider::handle:horizontal {
     width:20px; height:20px; margin:-8px 0; border-radius:10px;

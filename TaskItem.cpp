@@ -2,10 +2,15 @@
 #include "Style.h"
 #include <QCheckBox>
 #include <QSlider>
+#include <QSpinBox>
 #include <QLabel>
 #include <QHBoxLayout>
 #include <QVBoxLayout>
+#include <QSignalBlocker>
 #include <QStyle>
+
+static constexpr int MinMinutes = 1;
+static constexpr int MaxMinutes = 180;
 
 TaskItem::TaskItem(const QString &name, int minutes, QWidget *parent)
     : QWidget(parent), m_name(name) {
@@ -15,7 +20,7 @@ TaskItem::TaskItem(const QString &name, int minutes, QWidget *parent)
 
     m_check = new QCheckBox(name.toUpper());
     m_check->setFont(Style::monoFont(12));
-    // 勾選框不直接吃點擊：點整列＝選這項，完成要按右邊的 ✓ 才會記錄時間
+    // 勾選框不直接吃點擊：點整列＝選這項，完成要按左邊的 ✓ 才會記錄時間
     m_check->setAttribute(Qt::WA_TransparentForMouseEvents);
 
     m_dot = new QLabel;
@@ -23,23 +28,41 @@ TaskItem::TaskItem(const QString &name, int minutes, QWidget *parent)
     m_dot->setStyleSheet("background:#E8572A; border-radius:4px;");
     m_dot->setVisible(false);
 
+    // ---- 滑桿 ----
     m_slider = new QSlider(Qt::Horizontal);
-    m_slider->setRange(5, 90);
+    m_slider->setRange(MinMinutes, MaxMinutes);
     m_slider->setValue(minutes);
+    m_slider->setMinimumHeight(28);          // 留足高度，圓形把手才不會被切掉
+    m_slider->setCursor(Qt::ArrowCursor);
 
-    m_lcd = new QLabel(QString::number(minutes));
-    m_lcd->setProperty("role", "lcd");
-    m_lcd->setAlignment(Qt::AlignCenter);
-    m_lcd->setFont(Style::monoFont(13));
+    // ---- 數字框：可以直接輸入分鐘 ----
+    m_spin = new QSpinBox;
+    m_spin->setProperty("role", "lcd");
+    m_spin->setRange(MinMinutes, MaxMinutes);
+    m_spin->setValue(minutes);
+    m_spin->setButtonSymbols(QAbstractSpinBox::NoButtons);  // 不要上下箭頭，看起來像小螢幕
+    m_spin->setAlignment(Qt::AlignCenter);
+    m_spin->setKeyboardTracking(false);      // 打完按 Enter 或點別處才生效
+    m_spin->setFixedWidth(56);
+    m_spin->setFont(Style::monoFont(13));
+    m_spin->setToolTip("可直接輸入分鐘數");
+    m_spin->setCursor(Qt::IBeamCursor);
 
     m_result = new QLabel;
     m_result->setProperty("role", "caption");
     m_result->setFont(Style::monoFont(9));
     m_result->setVisible(false);
 
-    // 滑桿和數字窗連動
+    // ---- 滑桿和數字框雙向連動 ----
+    // QSignalBlocker 避免「滑桿改數字 → 數字又改滑桿」無限循環
     connect(m_slider, &QSlider::valueChanged, this, [this](int v) {
-        m_lcd->setText(QString::number(v));
+        QSignalBlocker block(m_spin);
+        m_spin->setValue(v);
+        emit minutesChanged(v);
+    });
+    connect(m_spin, &QSpinBox::valueChanged, this, [this](int v) {
+        QSignalBlocker block(m_slider);
+        m_slider->setValue(v);
         emit minutesChanged(v);
     });
 
@@ -49,19 +72,19 @@ TaskItem::TaskItem(const QString &name, int minutes, QWidget *parent)
     top->addWidget(m_dot);
 
     auto bottom = new QHBoxLayout;
-    bottom->setSpacing(12);
+    bottom->setSpacing(14);
     bottom->addWidget(m_slider, 1);
-    bottom->addWidget(m_lcd);
+    bottom->addWidget(m_spin);
 
     auto v = new QVBoxLayout(this);
-    v->setContentsMargins(8, 6, 8, 6);
-    v->setSpacing(8);
+    v->setContentsMargins(10, 8, 10, 8);     // 左右留空，把手滑到最邊也看得到整顆
+    v->setSpacing(6);
     v->addLayout(top);
     v->addLayout(bottom);
     v->addWidget(m_result);
 }
 
-int TaskItem::minutes() const { return m_slider->value(); }
+int TaskItem::minutes() const { return m_spin->value(); }
 bool TaskItem::isDone() const { return m_check->isChecked(); }
 
 void TaskItem::setActive(bool on) {
@@ -77,10 +100,11 @@ void TaskItem::markDone(int actualSeconds) {
     f.setStrikeOut(true);
     m_check->setFont(f);
     m_slider->setEnabled(false);
+    m_spin->setEnabled(false);
 
-    int actualMin = (actualSeconds + 30) / 60;
-    int diff = actualMin - minutes();
-    m_result->setText(QString("EST %1 → ACTUAL %2  (%3%4)")
+    const int actualMin = (actualSeconds + 30) / 60;
+    const int diff = actualMin - minutes();
+    m_result->setText(QString("預估 %1 分 → 實際 %2 分（%3%4）")
                           .arg(minutes()).arg(actualMin)
                           .arg(diff >= 0 ? "+" : "").arg(diff));
     m_result->setVisible(true);

@@ -9,8 +9,11 @@
 #include <QHBoxLayout>
 #include <QVBoxLayout>
 #include <QScrollArea>
-#include <QInputDialog>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QFormLayout>
 #include <QLineEdit>
+#include <QSpinBox>
 #include <QApplication>
 #include <QScreen>
 #include <QDebug>
@@ -37,11 +40,11 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent) {
     auto title = new QLabel("FOCUS-1");
     title->setProperty("role", "caption");
     title->setFont(Style::monoFont(10));
-    auto miniBtn = new QPushButton("⧉ MINI");
+    auto miniBtn = new QPushButton("⧉ 小視窗");
     miniBtn->setObjectName("MiniBtn");
     miniBtn->setFont(Style::monoFont(10));
     miniBtn->setCursor(Qt::PointingHandCursor);
-    miniBtn->setToolTip("開啟置頂小視窗");
+    miniBtn->setToolTip("開啟置頂小視窗（雙擊小視窗可回到這裡）");
 
     auto header = new QHBoxLayout;
     header->addWidget(title);
@@ -83,7 +86,7 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent) {
     scroll->setWidgetResizable(true);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 
-    auto newBtn = new QPushButton("+ NEW TASK");
+    auto newBtn = new QPushButton("+ 新增任務");
     newBtn->setObjectName("NewTask");
     newBtn->setFont(Style::monoFont(10));
     newBtn->setCursor(Qt::PointingHandCursor);
@@ -185,11 +188,38 @@ void MainWindow::finishCurrent() {
 }
 
 void MainWindow::addTask() {
-    bool ok = false;
-    const QString name = QInputDialog::getText(this, "New task", "任務名稱：",
-                                               QLineEdit::Normal, "", &ok);
-    if (ok && !name.trimmed().isEmpty())
-        createTask(name.trimmed(), 25);   // 之後改成帶入智慧預估的建議時間
+    // 自己做一個中文的新增視窗：任務名稱 + 預估分鐘
+    QDialog dlg(this);
+    dlg.setWindowTitle("新增任務");
+    dlg.setStyleSheet(Style::Sheet);
+
+    auto nameEdit = new QLineEdit;
+    nameEdit->setPlaceholderText("例如：機統習題 Ch5");
+
+    auto minSpin = new QSpinBox;
+    minSpin->setRange(1, 180);
+    minSpin->setValue(25);              // 之後改成帶入智慧預估的建議時間
+    minSpin->setSuffix(" 分鐘");
+
+    auto buttons = new QDialogButtonBox;
+    auto okBtn = buttons->addButton("新增", QDialogButtonBox::AcceptRole);
+    buttons->addButton("取消", QDialogButtonBox::RejectRole);
+    okBtn->setObjectName("Done");       // 套用橘色按鈕樣式
+    okBtn->setEnabled(false);
+    connect(nameEdit, &QLineEdit::textChanged, okBtn,
+            [okBtn](const QString &t) { okBtn->setEnabled(!t.trimmed().isEmpty()); });
+    connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+
+    auto form = new QFormLayout(&dlg);
+    form->setContentsMargins(20, 20, 20, 16);
+    form->setSpacing(12);
+    form->addRow("任務名稱：", nameEdit);
+    form->addRow("預估時間：", minSpin);
+    form->addRow(buttons);
+
+    if (dlg.exec() == QDialog::Accepted)
+        createTask(nameEdit->text().trimmed(), minSpin->value());
 }
 
 void MainWindow::toggleMini() {

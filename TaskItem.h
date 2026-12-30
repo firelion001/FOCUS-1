@@ -3,9 +3,10 @@
 
 class QCheckBox;
 class QSlider;
+class QSpinBox;
 class QLabel;
 
-// 右邊清單的一列：勾選框 + 名稱 + 指示燈 + 滑桿 + 黑底數字窗
+// 右邊清單的一列：勾選框 + 名稱 + 指示燈 + 滑桿 + 黑底數字框（可直接輸入）
 class TaskItem : public QWidget {
     Q_OBJECT
 public:
@@ -29,7 +30,7 @@ private:
     QString m_name;
     QCheckBox *m_check;
     QSlider *m_slider;
-    QLabel *m_lcd;
+    QSpinBox *m_spin;                 // 黑底數字框：可以直接打數字
     QLabel *m_dot;
     QLabel *m_result;
 };
