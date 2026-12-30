@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Widgets)
+find_package(Qt6 REQUIRED COMPONENTS Widgets Sql)
 
 set(SOURCES
     main.cpp
@@ -17,6 +17,8 @@ set(SOURCES
     MiniTimer.h MiniTimer.cpp
     Style.h
     I18n.h
+    History.h History.cpp
+    HistoryDialog.h HistoryDialog.cpp
     resources.qrc
 )
 # Windows：讓 .exe 檔本身也有 logo 圖示
@@ -25,7 +27,7 @@ if(WIN32)
 endif()
 
 add_executable(FOCUS1 WIN32 ${SOURCES})
-target_link_libraries(FOCUS1 PRIVATE Qt6::Widgets)
+target_link_libraries(FOCUS1 PRIVATE Qt6::Widgets Qt6::Sql)
 if(WIN32)
     target_link_libraries(FOCUS1 PRIVATE dwmapi)   # 標題列顏色
 endif()

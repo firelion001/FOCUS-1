@@ -50,6 +50,7 @@ private:
     QPushButton *m_doneBtn;
     QPushButton *m_themeBtn;
     QPushButton *m_settingsBtn;
+    QPushButton *m_historyBtn;
     QPushButton *m_miniBtn;
     QPushButton *m_newBtn;
     QList<QAction *> m_themeActions;

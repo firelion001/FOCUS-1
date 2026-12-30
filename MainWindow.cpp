@@ -5,6 +5,8 @@
 #include "MiniTimer.h"
 #include "Style.h"
 #include "I18n.h"
+#include "History.h"
+#include "HistoryDialog.h"
 #include <QPushButton>
 #include <QLabel>
 #include <QHBoxLayout>
@@ -59,6 +61,11 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent) {
     m_miniBtn->setFont(Style::monoFont(10));
     m_miniBtn->setCursor(Qt::PointingHandCursor);
 
+    m_historyBtn = new QPushButton;
+    m_historyBtn->setObjectName("MiniBtn");       // 跟小視窗按鈕同樣式
+    m_historyBtn->setFont(Style::monoFont(10));
+    m_historyBtn->setCursor(Qt::PointingHandCursor);
+
     m_settingsBtn = new QPushButton;
     m_settingsBtn->setObjectName("MiniBtn");      // 跟小視窗按鈕同樣式
     m_settingsBtn->setFont(Style::monoFont(10));
@@ -85,6 +92,8 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent) {
     auto header = new QHBoxLayout;
     header->setSpacing(8);
     header->addStretch();
+    header->addWidget(m_historyBtn);
+    header->addSpacing(12);
     header->addWidget(m_settingsBtn);
     header->addSpacing(12);
     header->addWidget(m_themeBtn);
@@ -160,6 +169,7 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent) {
     connect(m_newBtn,      &QPushButton::clicked, this, &MainWindow::addTask);
     connect(m_miniBtn,     &QPushButton::clicked, this, &MainWindow::toggleMini);
     connect(m_settingsBtn, &QPushButton::clicked, this, &MainWindow::openSettings);
+    connect(m_historyBtn,  &QPushButton::clicked, this, [this] { HistoryDialog dlg(this); dlg.exec(); });
     connect(m_mini, &MiniTimer::restoreRequested, this, [this] {
         m_mini->hide();
         showNormal();
@@ -232,8 +242,8 @@ void MainWindow::finishCurrent() {
     const int estimate = m_timer->target();
     const int actual = m_timer->finish();
     m_current->markDone(actual);
-    // TODO：把 estimate、actual 寫進 SQLite，給智慧預估使用
-    qDebug() << m_current->name() << "estimate" << estimate << "s, actual" << actual << "s";
+    // 寫進歷史紀錄（SQLite），之後智慧預估也從這裡讀資料
+    m_current->setRecordId(History::add(m_current->name(), estimate, actual));
 
     m_current = nullptr;
     selectNextUndone();
@@ -258,7 +268,9 @@ void MainWindow::completeTask(TaskItem *t) {
 // 誤按完成 → 取消完成，回到未完成狀態
 void MainWindow::reopenTask(TaskItem *t) {
     t->reopen();
-    // TODO：接上 SQLite 後，這裡要把剛剛寫入的那筆時間紀錄刪掉
+    // 誤按完成 → 把剛剛寫進歷史紀錄的那一筆刪掉，紀錄才不會多算
+    History::remove(t->recordId());
+    t->setRecordId(-1);
     if (!m_current) selectTask(t);       // 目前沒有在做的任務 → 直接選它
 }
 
@@ -436,6 +448,7 @@ void MainWindow::setLanguageMode(int mode) {
 // 把畫面上所有文字換成目前語言
 void MainWindow::retranslate() {
     m_settingsBtn->setText(TR("settings"));
+    m_historyBtn->setText(TR("history"));
     m_miniBtn->setText(TR("mini"));
     m_miniBtn->setToolTip(TR("miniTip"));
     m_newBtn->setText(TR("newTask"));

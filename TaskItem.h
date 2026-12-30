@@ -21,6 +21,8 @@ public:
     void markDone(int actualSeconds); // 完成並劃線；actualSeconds < 0 表示沒有計時
     void reopen();                    // 取消完成：回到未完成狀態
     void retranslate();               // 切換語言時更新文字
+    void setRecordId(int id) { m_recordId = id; }   // 對應歷史紀錄裡的那一筆
+    int  recordId() const    { return m_recordId; }
 
 signals:
     void selected(TaskItem *self);    // 點這一列 → 開始計時這項
@@ -41,6 +43,7 @@ private:
     QLabel *m_dot;
     QPushButton *m_deleteBtn;
     QLabel *m_result;
-    int m_doneSeconds = -1;           // 完成時記下的實際秒數（-1 = 未計時）
+    int m_doneSeconds = -1;
+    int m_recordId = -1;              // -1 = 沒有寫入歷史紀錄           // 完成時記下的實際秒數（-1 = 未計時）
     void updateResult();
 };

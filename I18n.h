@@ -84,6 +84,23 @@ inline const QHash<QString, Row> &table() {
                           "Tugas ini sedang dihitung. Jika dihapus, timer berhenti dan waktunya tidak dicatat."}},
         {"delete",       {"刪除", "Delete", "Hapus"}},
 
+        // ---- 歷史紀錄 ----
+        {"history",      {"◷ 歷史紀錄", "◷ History", "◷ Riwayat"}},
+        {"historyTitle", {"歷史紀錄", "History", "Riwayat"}},
+        {"colTask",      {"任務", "Task", "Tugas"}},
+        {"colActual",    {"實際", "Actual", "Aktual"}},
+        {"colEstimate",  {"預估", "Estimate", "Perkiraan"}},
+        {"colTime",      {"完成於", "Finished", "Selesai"}},
+        {"today",        {"今天", "Today", "Hari ini"}},
+        {"taskCount",    {"%1 項任務", "%1 tasks", "%1 tugas"}},
+        {"noHistory",    {"還沒有紀錄，完成一個有計時的任務就會出現在這裡",
+                          "No records yet. Finish a timed task and it will show up here.",
+                          "Belum ada riwayat. Selesaikan tugas yang dihitung waktunya dan akan muncul di sini."}},
+        {"historySummary",{"共 %1 天，累計 %2", "%1 days, %2 in total", "%1 hari, total %2"}},
+        {"durHM",        {"%1 小時 %2 分", "%1 h %2 min", "%1 j %2 mnt"}},
+        {"durM",         {"%1 分", "%1 min", "%1 mnt"}},
+        {"durS",         {"%1 秒", "%1 s", "%1 dtk"}},
+
         // ---- 設定視窗 ----
         {"settingsTitle",{"設定", "Settings", "Pengaturan"}},
         {"language",     {"語言：", "Language:", "Bahasa:"}},

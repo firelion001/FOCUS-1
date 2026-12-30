@@ -148,6 +148,16 @@ QMenu::item { padding:6px 20px; border-radius:4px; }
 QMenu::item:selected { background:{accent}; color:#FFFFFF; }
 QMenu::separator { height:1px; background:{panelBorder}; margin:4px 8px; }
 
+QTreeWidget {
+    background:{input}; color:{text}; border:1px solid {panelBorder}; border-radius:8px;
+    padding:4px; outline:0;
+}
+QTreeWidget::item { padding:5px 2px; border:none; }
+QHeaderView::section {
+    background:{panel}; color:{label}; border:none; border-bottom:1px solid {panelBorder};
+    padding:6px 4px;
+}
+
 QWidget#TaskItem { background:transparent; }
 QWidget#TaskItem[active="true"] { background:rgba(232, 87, 42, 0.12); border-radius:8px; }
 QScrollArea, QScrollArea > QWidget > QWidget { background:transparent; border:none; }
