@@ -9,6 +9,7 @@ RingWidget::RingWidget(QWidget *parent) : QWidget(parent) {
 void RingWidget::setTotal(int s)     { m_total = qMax(1, s); update(); }
 void RingWidget::setRemaining(int s) { m_remaining = s;      update(); }
 void RingWidget::setEmpty(bool e)    { m_empty = e;          update(); }
+void RingWidget::setBreak(bool on)    { m_break = on;         update(); }
 void RingWidget::setPulse(qreal p)   { m_pulse = p;          update(); }
 
 void RingWidget::paintEvent(QPaintEvent *) {
@@ -49,7 +50,7 @@ void RingWidget::paintEvent(QPaintEvent *) {
     //    Qt 角度單位是 1/16 度；0 度在 3 點鐘，逆時針為正
     const qreal ratio = m_empty ? 0.0 : over ? 1.0 : qreal(m_remaining) / m_total;
     // 逾時：整圈變深橘色；呼吸燈開著時，透明度在 35%～100% 之間慢慢變化
-    QColor arc = over ? t.over : t.accent;
+    QColor arc = m_break ? Style::focusGreen() : over ? t.over : t.accent;
     if (over && m_pulse >= 0) arc.setAlphaF(0.35 + 0.65 * m_pulse);
     p.setPen(QPen(arc, 14, Qt::SolidLine, Qt::FlatCap));
     p.drawArc(ring, 90 * 16, int(-ratio * 360 * 16));

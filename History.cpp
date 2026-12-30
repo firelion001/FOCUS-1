@@ -68,7 +68,9 @@ int add(const Record &r) {
     q.prepare("INSERT INTO records (name, detail, estimate, actual, finished_at, "
               "difficulty, user_estimate, suggested, sample) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
     q.addBindValue(r.name.trimmed());
-    q.addBindValue(r.detail.trimmed());
+    // 「這次要做」沒填時要存空字串；QString() 會變成 NULL，被資料表的 NOT NULL 擋掉，整筆紀錄就不見了
+    const QString detail = r.detail.trimmed();
+    q.addBindValue(detail.isNull() ? QString("") : detail);
     q.addBindValue(r.estimate);
     q.addBindValue(r.actual);
     const QDateTime when = r.finishedAt.isValid() ? r.finishedAt : QDateTime::currentDateTime();

@@ -39,6 +39,8 @@
 #include <QStandardItemModel>
 #include <QAbstractItemView>
 #include <QSignalBlocker>
+#include <QShortcut>
+#include <QSizePolicy>
 #include <QTimer>
 #include <QTime>
 #include <QElapsedTimer>
@@ -72,6 +74,7 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent) {
     resize(820, 480);
 
     m_timer = new CountdownTimer(this);
+    m_break = new CountdownTimer(this);
     m_mini = new MiniTimer;            // 獨立的頂層視窗
 
     // ================= 外框面板 =================
@@ -144,6 +147,21 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent) {
     m_doneBtn->setObjectName("Done");
     m_doneBtn->setFont(Style::monoFont(13, true));
 
+    // 這兩顆不接受鍵盤焦點：不然點過一次之後，按空白鍵會變成暫停或完成
+    m_pauseBtn->setFocusPolicy(Qt::NoFocus);
+    m_doneBtn->setFocusPolicy(Qt::NoFocus);
+
+    // 休息按鈕：完成任務後才出現；隱藏時保留位置，圓環大小才不會跳動
+    m_breakBtn = new QPushButton;
+    m_breakBtn->setObjectName("BreakBtn");
+    m_breakBtn->setFont(Style::monoFont(10));
+    m_breakBtn->setCursor(Qt::PointingHandCursor);
+    m_breakBtn->setFocusPolicy(Qt::NoFocus);
+    QSizePolicy keep = m_breakBtn->sizePolicy();
+    keep.setRetainSizeWhenHidden(true);
+    m_breakBtn->setSizePolicy(keep);
+    m_breakBtn->hide();
+
     auto btns = new QHBoxLayout;
     btns->setSpacing(10);
     btns->addStretch();
@@ -162,6 +180,7 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent) {
     left->addWidget(m_ring, 1);
     left->addWidget(m_endLabel);
     left->addLayout(btns);
+    left->addWidget(m_breakBtn, 0, Qt::AlignHCenter);
 
     // ---- 右邊：任務清單 ② ＋ NEW TASK ----
     auto listHost = new QWidget;
@@ -206,9 +225,19 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent) {
 
     // ================= 訊號與槽 =================
     // 計時邏輯每次更新 → 圓環和小視窗一起更新
-    connect(m_timer, &CountdownTimer::ticked, m_ring, &RingWidget::setRemaining);
-    connect(m_timer, &CountdownTimer::ticked, m_mini, &MiniTimer::setRemaining);
-    connect(m_timer, &CountdownTimer::ticked, this, &MainWindow::updateEndTime);
+    // （休息中畫面顯示的是休息時間，這時任務計時器的更新要略過）
+    connect(m_timer, &CountdownTimer::ticked, this, [this](int remaining) {
+        if (resting()) return;
+        m_ring->setRemaining(remaining);
+        m_mini->setRemaining(remaining);
+        updateEndTime();
+    });
+    connect(m_break, &CountdownTimer::ticked, this, [this](int remaining) {
+        if (!resting()) return;
+        m_ring->setRemaining(qMax(0, remaining));
+        m_mini->setRemaining(qMax(0, remaining));
+    });
+    connect(m_break, &CountdownTimer::overtimeStarted, this, [this] { endBreak(true); });
     // 暫停或還沒開始時計時器不會發訊號，但「現在時間」一直在走 → 另外每秒更新一次
     m_clock = new QTimer(this);
     m_clock->setInterval(1000);
@@ -250,6 +279,22 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent) {
         if (m_mini->isVisible()) m_mini->showPoke(TR("roomClosed"));
     });
 
+    connect(m_breakBtn, &QPushButton::clicked, this, [this] {
+        if (resting()) endBreak(false);
+        else startBreak();
+    });
+
+    // ---- 鍵盤快捷鍵 ----
+    // Ctrl+N 新增任務；Ctrl+Enter 完成目前任務（主鍵盤和數字鍵盤的 Enter 都可以）
+    auto newKey = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_N), this);
+    newKey->setAutoRepeat(false);
+    connect(newKey, &QShortcut::activated, this, &MainWindow::addTask);
+    for (Qt::Key key : {Qt::Key_Return, Qt::Key_Enter}) {
+        auto doneKey = new QShortcut(QKeySequence(Qt::CTRL | key), this);
+        doneKey->setAutoRepeat(false);
+        connect(doneKey, &QShortcut::activated, this, &MainWindow::finishCurrent);
+    }
+
     connect(m_pauseBtn, &QPushButton::clicked, this, &MainWindow::startPause);
     connect(m_doneBtn,  &QPushButton::clicked, this, &MainWindow::finishCurrent);
     connect(m_newBtn,      &QPushButton::clicked, this, &MainWindow::addTask);
@@ -280,6 +325,10 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent) {
     createTask("Qt 專題", 40, "UI", 2);
     createTask("洗衣服", 15, QString(), 1);
     updateButtons();
+
+    // 一開始把鍵盤焦點放在視窗本身，不然會停在「房間」按鈕，按空白鍵就跳出房間視窗
+    setFocusPolicy(Qt::StrongFocus);
+    setFocus();
 }
 
 TaskItem *MainWindow::createTask(const QString &name, int minutes, const QString &detail,
@@ -299,7 +348,7 @@ TaskItem *MainWindow::createTask(const QString &name, int minutes, const QString
     connect(t, &TaskItem::minutesChanged, this, [this, t](int m) {
         if (t != m_current) return;
         m_timer->setTarget(m * 60);     // 正在計時的那項改時間 → 立刻生效
-        m_ring->setTotal(m * 60);
+        if (!resting()) m_ring->setTotal(m * 60);
     });
     return t;
 }
@@ -313,18 +362,16 @@ void MainWindow::selectTask(TaskItem *t) {
     if (t) {
         t->setActive(true);
         m_timer->setTarget(t->minutes() * 60);
-        m_ring->setTotal(t->minutes() * 60);
-        m_ring->setEmpty(false);
-        m_mini->setTaskName(t->displayName());
-        updateEndTime();
-    } else {
-        showNoTask();
     }
+    syncDisplay();
     updateButtons();
 }
 
 void MainWindow::startPause() {
     if (!m_current) return;
+    if (resting()) endBreak(false);      // 休息中按 ▶ = 提早結束休息，直接開始下一個任務
+    m_breakOffered = false;              // 已經開始做事了，收起休息按鈕
+    updateBreakBtn();
     if (m_timer->state() == CountdownTimer::Running) m_timer->pause();
     else                                            m_timer->start();
 }
@@ -348,6 +395,7 @@ void MainWindow::finishCurrent() {
 
     m_current = nullptr;
     selectNextUndone();
+    offerBreak();
 }
 
 // 按任務前面的框框完成
@@ -473,7 +521,7 @@ void MainWindow::selectNextUndone() {
         auto next = qobject_cast<TaskItem *>(m_taskLayout->itemAt(i)->widget());
         if (next && !next->isDone()) { selectTask(next); return; }
     }
-    showNoTask();                       // 清單空了，或全部都完成了
+    syncDisplay();                      // 清單空了，或全部都完成了
     updateButtons();
 }
 
@@ -488,7 +536,9 @@ void MainWindow::showNoTask() {
 void MainWindow::updateEndTime() {
     QString text;
     bool over = false;
-    if (m_current) {
+    if (resting()) {
+        text = TR("restUntil").arg(QTime::currentTime().addSecs(qMax(0, m_break->remaining())).toString("HH:mm"));
+    } else if (m_current) {
         const int remaining = m_timer->remaining();
         const QTime now = QTime::currentTime();
         if (remaining >= 0) {
@@ -845,10 +895,13 @@ void MainWindow::retranslate() {
     m_miniBtn->setToolTip(TR("miniTip"));
     m_newBtn->setText(TR("newTask"));
     m_pauseBtn->setToolTip(TR("pauseTip"));
-    m_doneBtn->setToolTip(TR("doneTip"));
+    m_doneBtn->setToolTip(TR("doneTip") + "  (Ctrl+Enter)");
+    m_newBtn->setToolTip("Ctrl+N");
+    updateBreakBtn();
 
 
     m_mini->retranslate();
+    if (resting()) m_mini->setTaskName(TR("resting"));
     updateEndTime();
 
     // 每一列任務也要更新（提示文字、完成結果）
@@ -941,6 +994,7 @@ void MainWindow::openSettings() {
     auto nickLabel = Kit::label(QString(), nullptr, 11);
     auto nickEdit = new QLineEdit(QSettings().value("nickname").toString());
     nickEdit->setMaxLength(16);
+    nickEdit->setObjectName("Setting");
     nickEdit->setFixedWidth(200);
     connect(nickEdit, &QLineEdit::editingFinished, &dlg, [nickEdit] {
         if (!nickEdit->text().trimmed().isEmpty())
@@ -955,6 +1009,19 @@ void MainWindow::openSettings() {
     notifyToggle->setChecked(QSettings().value("notify", true).toBool());
     connect(notifyToggle, &QAbstractButton::toggled, &dlg, [](bool on) { QSettings().setValue("notify", on); });
     row(notifyLabel, notifyToggle);
+    body->addSpacing(10);
+
+    // 休息時間：完成任務後要不要提供休息、休息多久
+    auto breakLabel = Kit::label(QString(), nullptr, 11);
+    auto breakBox = new QComboBox;
+    breakBox->setMinimumWidth(200);
+    for (int m : {0, 5, 10, 15}) breakBox->addItem(QString(), m);
+    breakBox->setCurrentIndex(qMax(0, breakBox->findData(breakMinutes())));
+    row(breakLabel, breakBox);
+    connect(breakBox, &QComboBox::currentIndexChanged, &dlg, [this, breakBox] {
+        QSettings().setValue("breakMinutes", breakBox->currentData().toInt());
+        updateBreakBtn();
+    });
 
     divider();
 
@@ -1030,6 +1097,11 @@ void MainWindow::openSettings() {
         sizeLabel->setText(TR("uiSize"));
         nickLabel->setText(TR("nickField"));
         notifyLabel->setText(TR("notifyField"));
+        breakLabel->setText(TR("breakField"));
+        for (int i = 0; i < breakBox->count(); ++i) {
+            const int m = breakBox->itemData(i).toInt();
+            breakBox->setItemText(i, m == 0 ? TR("breakOff") : TR("minUnit").arg(m));
+        }
         sizeBox->setItemText(0, TR("sizeStandard"));
         restartNote->setText(TR("restartNote"));
         restartBtn->setText(TR("restartNow"));
@@ -1061,6 +1133,70 @@ void MainWindow::openSettings() {
     });
 
     dlg.exec();
+}
+
+// ======================= 休息計時 =======================
+
+int MainWindow::breakMinutes() {
+    return QSettings().value("breakMinutes", 5).toInt();
+}
+
+bool MainWindow::resting() const {
+    return m_break->state() != CountdownTimer::Idle;
+}
+
+// 不跳視窗打斷，只在按鈕下面出現一顆「☕ 休息 5 分鐘」；不想休息直接按 ▶ 就好
+void MainWindow::offerBreak() {
+    m_breakOffered = true;
+    updateBreakBtn();
+}
+
+void MainWindow::startBreak() {
+    if (m_timer->state() == CountdownTimer::Running) m_timer->pause();
+    m_breakOffered = false;
+    m_break->setTarget(breakMinutes() * 60);
+    m_break->start();
+    syncDisplay();
+    updateButtons();
+    updateBreakBtn();
+}
+
+void MainWindow::endBreak(bool timeUp) {
+    m_break->reset();
+    syncDisplay();                       // 換回下一個任務，等使用者自己按 ▶
+    updateButtons();
+    updateBreakBtn();
+    if (timeUp) {
+        QApplication::beep();
+        QApplication::alert(this);
+        if (m_mini->isVisible()) m_mini->showPoke(TR("breakOver"));
+        notify(TR("breakOver"));
+    }
+}
+
+void MainWindow::updateBreakBtn() {
+    m_breakBtn->setText(resting() ? TR("breakEnd") : TR("breakStart").arg(breakMinutes()));
+    m_breakBtn->setVisible(resting() || (m_breakOffered && breakMinutes() > 0));
+}
+
+void MainWindow::syncDisplay() {
+    m_ring->setBreak(resting());
+    if (resting()) {
+        m_ring->setEmpty(false);
+        m_ring->setTotal(m_break->target());
+        m_ring->setRemaining(qMax(0, m_break->remaining()));
+        m_mini->setTaskName(TR("resting"));
+        m_mini->setRemaining(qMax(0, m_break->remaining()));
+    } else if (m_current) {
+        m_ring->setEmpty(false);
+        m_ring->setTotal(m_timer->target());
+        m_ring->setRemaining(m_timer->remaining());
+        m_mini->setTaskName(m_current->displayName());
+        m_mini->setRemaining(m_timer->remaining());
+    } else {
+        showNoTask();
+    }
+    updateEndTime();
 }
 
 // ======================= 共讀房間 =======================
@@ -1146,6 +1282,10 @@ void MainWindow::updateRoomUi() {
 void MainWindow::pushRoomState() {
     QString state = "idle";
     int remaining = 0;
+    if (resting()) {
+        m_room->setMyState("break", TR("resting"), qMax(0, m_break->remaining()));
+        return;
+    }
     if (m_current) {
         remaining = m_timer->remaining();
         const auto st = m_timer->state();

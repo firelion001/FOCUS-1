@@ -47,6 +47,14 @@ inline const QHash<QString, Row> &table() {
         {"menuDark",     {"深色", "Dark", "Gelap"}},
 
         {"noTask",       {"無任務", "No task", "Tidak ada tugas"}},
+        // ---- 休息計時 ----
+        {"breakStart",   {"☕ 休息 %1 分鐘", "☕ Take a %1 min break", "☕ Istirahat %1 menit"}},
+        {"breakEnd",     {"結束休息", "End break", "Akhiri istirahat"}},
+        {"resting",      {"休息中", "On a break", "Sedang istirahat"}},
+        {"restUntil",    {"休息到 %1", "Break until %1", "Istirahat sampai %1"}},
+        {"breakOver",    {"休息結束，繼續加油", "Break's over. Ready to go?", "Waktu istirahat selesai"}},
+        {"breakField",   {"休息時間", "Break length", "Durasi istirahat"}},
+        {"breakOff",     {"關閉", "Off", "Nonaktif"}},
         // ---- 共讀房間 ----
         {"room",         {"👥 房間", "👥 Room", "👥 Ruang"}},
         {"roomTip",      {"共讀房間：和組員互相看到專注狀態", "Study room: see each other's focus status",

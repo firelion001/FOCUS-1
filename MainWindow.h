@@ -39,6 +39,15 @@ private:
     void completeTask(TaskItem *t);
     void selectNextUndone();
     void showNoTask();
+
+    // ---- 休息計時 ----
+    static int breakMinutes();             // 設定裡的休息長度（0 = 關閉）
+    bool resting() const;
+    void offerBreak();                     // 完成任務後，圓環下方出現「☕ 休息 5 分鐘」
+    void startBreak();
+    void endBreak(bool timeUp);            // timeUp：時間到（會提醒）；false：自己提早結束
+    void updateBreakBtn();
+    void syncDisplay();                    // 圓環與小視窗：休息中顯示休息時間，否則顯示目前任務
     void updatePulse();                    // 逾時就開始呼吸燈，沒逾時就停
     void updateEndTime();                  // 「預計 12:51 完成」／「已超過 3 分鐘 · 現在 12:54」
     void reopenTask(TaskItem *t);
@@ -71,6 +80,9 @@ private:
     void restoreFromTray();
 
     CountdownTimer *m_timer;
+    CountdownTimer *m_break;           // 休息專用的計時器，跟任務分開，休息時間不會算進任務
+    QPushButton *m_breakBtn;           // 「☕ 休息 5 分鐘」／「結束休息」
+    bool m_breakOffered = false;
     RingWidget *m_ring;
     MiniTimer *m_mini;
     QPushButton *m_pauseBtn;

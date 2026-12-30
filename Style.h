@@ -114,7 +114,7 @@ QDialog QLineEdit, QDialog QSpinBox, QDialog QComboBox {
     border:1px solid {controlBorder}; border-radius:4px; padding:4px 6px; min-height:24px; min-width:180px;
     selection-background-color:{accent}; selection-color:#FFFFFF;
 }
-QDialog QPushButton { max-width:16777215; min-width:72px; }
+QDialog QPushButton { max-width:4000px; min-width:72px; }
 QListView#CompleterPopup {
     background:{panel}; color:{text}; border:1px solid {panelBorder}; padding:4px; outline:0;
 }
@@ -149,7 +149,7 @@ QPushButton#Done:hover { background:#F06A3F; }
 QPushButton#Done:disabled { background:{track}; color:{textDone}; }
 QPushButton#NewTask, QPushButton#MiniBtn, QPushButton#ThemeBtn {
     background:transparent; border:none; color:{label};
-    min-width:0; max-width:16777215; min-height:0; max-height:16777215; text-align:left;
+    min-width:0; max-width:4000px; min-height:0; max-height:4000px; text-align:left;
 }
 QPushButton#NewTask:hover, QPushButton#MiniBtn:hover, QPushButton#ThemeBtn:hover { color:{accent}; }
 QPushButton#MiniBtn[inRoom="true"] { background:{accent}; color:#FFFFFF; border-color:{accent}; }
@@ -186,7 +186,7 @@ QLabel[role="tag"]     { background:{track}; color:{label}; }
 QLabel[role="tagHard"] { background:rgba(232, 87, 42, 0.18); color:{accent}; }
 
 QDialog QPushButton#Segment {
-    min-width:64px; max-width:16777215; min-height:30px; max-height:30px;
+    min-width:64px; max-width:4000px; min-height:30px; max-height:30px;
     background:{control}; color:{text}; border:1px solid {controlBorder}; border-radius:0;
 }
 QDialog QPushButton#Segment[pos="first"] { border-top-left-radius:6px; border-bottom-left-radius:6px; }
@@ -197,12 +197,17 @@ QDialog QPushButton#Segment:checked      { background:{accent}; color:#FFFFFF; b
 QFrame#SuggestBox { background:{control}; border:1px solid {panelBorder}; border-radius:10px; }
 QLabel#SuggestTitle { color:{accent}; font-size:16px; font-weight:bold; }
 QDialog QPushButton#Choice {
-    min-width:110px; max-width:16777215; min-height:30px; max-height:30px; padding:0 12px;
+    min-width:110px; max-width:4000px; min-height:30px; max-height:30px; padding:0 12px;
     background:transparent; color:{text}; border:1px solid {controlBorder}; border-radius:6px;
 }
 QDialog QPushButton#Choice:checked { background:{accent}; color:#FFFFFF; border-color:{accent}; }
 
 QWidget#TaskItem { background:transparent; }
+QPushButton#BreakBtn {
+    background:transparent; color:{text}; border:1px solid {controlBorder}; border-radius:14px;
+    min-width:0; max-width:4000px; min-height:26px; max-height:26px; padding:0 14px;
+}
+QPushButton#BreakBtn:hover { color:{accent}; border-color:{accent}; }
 QLabel#EndTime { color:{label}; }
 QLabel#EndTime[over="true"] { color:{accent}; }
 QFrame#DropLine { background:{accent}; border:none; border-radius:1px; }

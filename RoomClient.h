@@ -16,7 +16,7 @@ class QTimer;
 struct Member {
     QString id;               // 每次進房間隨機產生
     QString name;             // 暱稱
-    QString state = "idle";   // focus 專注 / pause 暫停 / over 逾時 / idle 未開始
+    QString state = "idle";   // focus 專注 / pause 暫停 / over 逾時 / break 休息 / idle 未開始
     QString task;             // 目前任務名稱
     int remaining = 0;        // 剩餘秒數（逾時是負的）
     bool host = false;        // 是不是房主

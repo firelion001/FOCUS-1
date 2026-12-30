@@ -55,7 +55,7 @@ QList<Member> RoomClient::sortedMembers() const {
         if (!m.online) return 5;
         if (m.state == "over") return 1;
         if (m.state == "focus") return 2;
-        if (m.state == "pause") return 3;
+        if (m.state == "pause" || m.state == "break") return 3;
         return 4;
     };
     std::stable_sort(list.begin(), list.end(),

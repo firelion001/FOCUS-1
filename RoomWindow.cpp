@@ -88,7 +88,7 @@ void RoomWindow::rebuild() {
         if (!m.online) continue;
         if (m.state == "focus") ++focus;
         else if (m.state == "over") ++over;
-        else if (m.state == "pause") ++paused;
+        else if (m.state == "pause" || m.state == "break") ++paused;   // 休息也算在暫停
     }
     m_sub->setText(TR("roomSub").arg(m_room->code()).arg(members.size()).arg(RoomClient::MaxMembers));
     m_stats->setText(TR("roomStats").arg(focus).arg(over).arg(paused));
@@ -135,6 +135,7 @@ void RoomWindow::rebuild() {
         QColor statusColor = t.text;
         if (!m.online)                { status = TR("offline");     statusColor = t.textDone; }
         else if (m.state == "pause")  { status = "❚❚";              statusColor = t.textDone; }
+        else if (m.state == "break")  { status = "☕ " + clockText(m.remaining); statusColor = t.textDone; }
         else if (m.state == "idle")   { status = TR("idle");        statusColor = t.textDone; }
         else                          { status = clockText(m.remaining);
                                         if (m.state == "over") statusColor = t.accent; }

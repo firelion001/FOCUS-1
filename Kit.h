@@ -108,7 +108,7 @@ inline QString sheet() {
     QString s = R"(
 QDialog { background:transparent; }
 QFrame#KitCard { background:{panel}; border:1px solid {panelBorder}; border-radius:14px; }
-QFrame#KitCard QLabel { color:{text}; background:transparent; border:none; }
+QLabel { color:{text}; background:transparent; border:none; }
 QLabel#Field, QLabel#Note, QLabel#ChoiceCap { color:{label}; }
 QLabel#Section, QLabel#BigNumber { color:{accent}; }
 QLabel#Footer { color:{textDone}; }
@@ -120,6 +120,7 @@ QLineEdit, QComboBox {
     selection-background-color:{accent}; selection-color:#FFFFFF;
 }
 QLineEdit:focus, QComboBox:focus, QComboBox:on { border-color:{accent}; }
+QComboBox, QLineEdit#Setting { min-width:178px; }
 QComboBox::drop-down { border:none; width:22px; }
 QComboBox QAbstractItemView {
     background:{panel}; color:{text}; border:1px solid {panelBorder}; outline:0;
@@ -135,7 +136,7 @@ QListView#CompleterPopup { background:{panel}; color:{text}; border:1px solid {p
 QListView#CompleterPopup::item { padding:6px 8px; border-radius:4px; }
 QListView#CompleterPopup::item:selected, QListView#CompleterPopup::item:hover { background:{accent}; color:#FFFFFF; }
 
-QPushButton { min-width:0; max-width:16777215; min-height:0; max-height:16777215; }
+QPushButton { min-width:0; max-width:4000px; min-height:0; max-height:4000px; }
 QPushButton#Seg {
     background:{control}; color:{text}; border:1px solid {controlBorder}; border-radius:0;
     padding:0 10px; min-height:32px; max-height:32px;
