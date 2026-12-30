@@ -60,6 +60,9 @@ inline QFont monoFont(int pt, bool bold = false) {
     return f;
 }
 
+// 共讀房間裡「專注中」的綠色（淺色模式用深一點的綠才看得清楚）
+inline QColor focusGreen() { return isDark() ? QColor("#4CAF7A") : QColor("#2F8F5B"); }
+
 // 兩個顏色之間取中間色：t = 0 是 a，t = 1 是 b（逾時呼吸燈用）
 inline QColor mix(const QColor &a, const QColor &b, qreal t) {
     t = qBound<qreal>(0.0, t, 1.0);
@@ -149,6 +152,7 @@ QPushButton#NewTask, QPushButton#MiniBtn, QPushButton#ThemeBtn {
     min-width:0; max-width:16777215; min-height:0; max-height:16777215; text-align:left;
 }
 QPushButton#NewTask:hover, QPushButton#MiniBtn:hover, QPushButton#ThemeBtn:hover { color:{accent}; }
+QPushButton#MiniBtn[inRoom="true"] { background:{accent}; color:#FFFFFF; border-color:{accent}; }
 QPushButton#ThemeBtn::menu-indicator { width:0; image:none; }
 QMenu::indicator:checked { width:8px; height:8px; border-radius:4px; background:{accent}; margin-left:6px; }
 

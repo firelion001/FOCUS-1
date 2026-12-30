@@ -12,6 +12,10 @@ class QVBoxLayout;
 class QLabel;
 class QFrame;
 class QTimer;
+class RoomClient;
+class RoomWindow;
+class QSystemTrayIcon;
+class QAction;
 
 class MainWindow : public QWidget {
     Q_OBJECT
@@ -55,6 +59,17 @@ private:
     void retranslate();              // 把所有文字換成目前語言
     void openSettings();             // 設定視窗
 
+    // ---- 共讀房間 ----
+    void openRoom();                 // 按「👥 房間」：還沒進房間 → 建立／加入；已經在房間 → 打開房間視窗
+    void showRoomWindow();
+    void leaveRoom();                // 確認後離開
+    void updateRoomUi();             // 房間按鈕文字、小視窗的狀態點
+    void pushRoomState();            // 每秒把自己的狀態送給房間
+
+    // ---- Windows 通知 ----
+    void notify(const QString &text);   // 小視窗沒開、主視窗也不在前面時才跳通知
+    void restoreFromTray();
+
     CountdownTimer *m_timer;
     RingWidget *m_ring;
     MiniTimer *m_mini;
@@ -72,6 +87,12 @@ private:
     QTimer *m_pulseTimer;              // 逾時呼吸燈：每 50 毫秒算一次亮度
     QElapsedTimer m_pulseClock;
     QTimer *m_clock;                   // 每秒更新預計完成時間（暫停時也要往後推）
-    QFrame *m_dropLine;                // 拖曳時顯示放下位置的橘線
+    QFrame *m_dropLine;
+    RoomClient *m_room;
+    RoomWindow *m_roomWin = nullptr;
+    QPushButton *m_roomBtn;
+    QSystemTrayIcon *m_tray = nullptr;   // 右下角系統匣圖示（用來跳 Windows 通知）
+    QAction *m_trayShow = nullptr;
+    QAction *m_trayQuit = nullptr;                // 拖曳時顯示放下位置的橘線
     TaskItem *m_current = nullptr;
 };

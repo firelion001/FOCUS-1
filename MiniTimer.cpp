@@ -7,6 +7,44 @@
 #include <QPixmap>
 #include <QWindow>
 #include <QScreen>
+#include <QPainter>
+#include <QTimer>
+
+// 共讀房間的狀態小圓點（實心 = 在線上，空心 = 離線）
+class DotsBar : public QWidget {
+public:
+    explicit DotsBar(QWidget *parent = nullptr) : QWidget(parent) {}
+    void setDots(const QList<QColor> &colors, const QList<bool> &online) {
+        m_colors = colors;
+        m_online = online;
+        updateGeometry();
+        update();
+    }
+    QSize sizeHint() const override {
+        return QSize(qMax(0, int(m_colors.size()) * (Size + Gap) - Gap), Size + 2);
+    }
+protected:
+    void paintEvent(QPaintEvent *) override {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        for (int i = 0; i < m_colors.size(); ++i) {
+            const QRectF r(i * (Size + Gap) + 0.75, 1.75, Size - 1.5, Size - 1.5);
+            if (m_online.value(i, true)) {
+                p.setPen(Qt::NoPen);
+                p.setBrush(m_colors[i]);
+            } else {
+                p.setPen(QPen(m_colors[i], 1.2));
+                p.setBrush(Qt::NoBrush);
+            }
+            p.drawEllipse(r);
+        }
+    }
+private:
+    static constexpr int Size = 7;
+    static constexpr int Gap = 4;
+    QList<QColor> m_colors;
+    QList<bool> m_online;
+};
 
 MiniTimer::MiniTimer(QWidget *parent) : QWidget(parent) {
     // 無邊框 + 永遠置頂 + 不在工作列多一個圖示
@@ -51,6 +89,9 @@ MiniTimer::MiniTimer(QWidget *parent) : QWidget(parent) {
     textCol->setSpacing(1);
     textCol->addWidget(m_name);
     textCol->addWidget(m_end);
+    m_dots = new DotsBar;
+    m_dots->setVisible(false);
+    textCol->addWidget(m_dots);
     row->addLayout(textCol);
     row->addWidget(m_time);
 
@@ -59,14 +100,16 @@ MiniTimer::MiniTimer(QWidget *parent) : QWidget(parent) {
 
 void MiniTimer::setTaskName(const QString &name) {
     m_hasTask = true;
-    m_name->setText(name.toUpper());
+    m_taskName = name;
+    if (m_pokeText.isEmpty()) m_name->setText(name.toUpper());
     setRemaining(m_remaining);
     adjustSize();
 }
 
 void MiniTimer::setNoTask() {
     m_hasTask = false;
-    m_name->setText(TR("noTask"));
+    m_taskName.clear();
+    if (m_pokeText.isEmpty()) m_name->setText(TR("noTask"));
     m_end->clear();
     m_end->setVisible(false);
     setRemaining(0);
@@ -109,9 +152,11 @@ void MiniTimer::applyColors() {
         border = breathing ? Style::mix(t.panelBorder, t.accent, 0.8 * m_pulse) : t.accent;
         number = breathing ? Style::mix(t.lcd, t.over, 0.4 + 0.6 * m_pulse) : t.accent;
     }
+    if (!m_pokeText.isEmpty()) border = t.accent;          // 被戳的 3 秒內外框亮起
     m_card->setStyleSheet(QString("QWidget#MiniCard { background:%1; border:1px solid %2; border-radius:10px; }")
                               .arg(t.panel.name(), border.name()));
-    m_name->setStyleSheet(QString("color:%1; background:transparent;").arg(t.label.name()));
+    m_name->setStyleSheet(QString("color:%1; background:transparent;")
+                              .arg(m_pokeText.isEmpty() ? t.label.name() : t.text.name()));
     m_end->setStyleSheet(QString("color:%1; background:transparent;")
                              .arg(m_endOver ? t.accent.name() : t.textDone.name()));
     m_time->setStyleSheet(QString("background:%1; color:%2; border-radius:4px; padding:2px 8px;")
@@ -170,4 +215,29 @@ void MiniTimer::mouseMoveEvent(QMouseEvent *e) {
 
 void MiniTimer::mouseDoubleClickEvent(QMouseEvent *) {
     emit restoreRequested();
+}
+
+// ======================= 共讀房間 =======================
+
+void MiniTimer::setRoomDots(const QList<QColor> &colors, const QList<bool> &online, const QStringList &names) {
+    const bool wasVisible = m_dots->isVisible();
+    m_dots->setDots(colors, online);
+    m_dots->setToolTip(names.join("\n"));     // 滑鼠移上去看名字
+    m_dots->setVisible(!colors.isEmpty());
+    if (wasVisible != m_dots->isVisible()) adjustSize();
+}
+
+void MiniTimer::showPoke(const QString &text) {
+    m_pokeText = text;
+    m_name->setText(text);
+    applyColors();
+    adjustSize();
+    const int serial = ++m_pokeSerial;
+    QTimer::singleShot(3000, this, [this, serial] {
+        if (serial != m_pokeSerial) return;     // 期間又被戳了，交給新的計時器
+        m_pokeText.clear();
+        m_name->setText(m_hasTask ? m_taskName.toUpper() : TR("noTask"));
+        applyColors();
+        adjustSize();
+    });
 }

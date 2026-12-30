@@ -9,6 +9,11 @@
 #include "HistoryDialog.h"
 #include "Estimator.h"
 #include "Kit.h"
+#include "RoomClient.h"
+#include "RoomDialog.h"
+#include "RoomWindow.h"
+#include <QSystemTrayIcon>
+#include <QMenu>
 #include <QPushButton>
 #include <QLabel>
 #include <QHBoxLayout>
@@ -94,9 +99,36 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent) {
     m_settingsBtn->setFont(Style::monoFont(10));
     m_settingsBtn->setCursor(Qt::PointingHandCursor);
 
+    m_roomBtn = new QPushButton;
+    m_roomBtn->setObjectName("MiniBtn");          // 跟小視窗按鈕同樣式；在房間裡時變橘底
+    m_roomBtn->setFont(Style::monoFont(10));
+    m_roomBtn->setCursor(Qt::PointingHandCursor);
+
+    // 共讀房間（區域網路）
+    m_room = new RoomClient(this);
+
+    // 右下角系統匣圖示：用來跳 Windows 通知，右鍵可以叫出主視窗或結束
+    if (QSystemTrayIcon::isSystemTrayAvailable()) {
+        m_tray = new QSystemTrayIcon(this);
+        auto menu = new QMenu(this);
+        m_trayShow = menu->addAction(QString());
+        m_trayQuit = menu->addAction(QString());
+        connect(m_trayShow, &QAction::triggered, this, &MainWindow::restoreFromTray);
+        connect(m_trayQuit, &QAction::triggered, qApp, &QCoreApplication::quit);
+        m_tray->setContextMenu(menu);
+        m_tray->setToolTip("FOCUS-1");
+        connect(m_tray, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason r) {
+            if (r == QSystemTrayIcon::Trigger || r == QSystemTrayIcon::DoubleClick) restoreFromTray();
+        });
+        connect(m_tray, &QSystemTrayIcon::messageClicked, this, &MainWindow::restoreFromTray);
+        m_tray->setIcon(QIcon(Style::logoPath(256)));
+        m_tray->show();
+    }
+
     auto header = new QHBoxLayout;
     header->setSpacing(8);
     header->addStretch();
+    header->addWidget(m_roomBtn);
     header->addWidget(m_historyBtn);
     header->addSpacing(12);
     header->addWidget(m_settingsBtn);
@@ -198,6 +230,24 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent) {
     connect(m_timer, &CountdownTimer::overtimeStarted, this, [this] {
         QApplication::beep();
         QApplication::alert(this);       // 工作列圖示閃爍提醒
+        if (m_current) notify(TR("overNotify").arg(m_current->displayName()));
+    });
+
+    // ---- 共讀房間 ----
+    connect(m_clock, &QTimer::timeout, this, &MainWindow::pushRoomState);   // 每秒回報自己的狀態
+    connect(m_roomBtn, &QPushButton::clicked, this, &MainWindow::openRoom);
+    connect(m_room, &RoomClient::membersChanged, this, &MainWindow::updateRoomUi);
+    connect(m_room, &RoomClient::poked, this, [this](const QString &from) {
+        const QString text = TR("pokedBy").arg(from);
+        m_mini->showPoke(text);          // 小視窗外框亮起 3 秒
+        QApplication::alert(this);
+        notify(text);
+    });
+    connect(m_room, &RoomClient::roomClosed, this, [this] {
+        if (m_roomWin) m_roomWin->hide();
+        updateRoomUi();
+        notify(TR("roomClosed"));
+        if (m_mini->isVisible()) m_mini->showPoke(TR("roomClosed"));
     });
 
     connect(m_pauseBtn, &QPushButton::clicked, this, &MainWindow::startPause);
@@ -740,6 +790,8 @@ void MainWindow::applyTheme(bool dark) {
     setStyleSheet(Style::sheet());
     m_ring->update();
     m_mini->applyTheme();
+    if (m_roomWin) m_roomWin->applyTheme();
+    if (m_tray) m_tray->setIcon(QIcon(Style::logoPath(256)));
 
     // 視窗標題列（app bar）與工作列的 logo 也跟著換深色版／淺色版
     const QIcon icon(Style::logoPath(256));
@@ -784,6 +836,11 @@ void MainWindow::setLanguageMode(int mode) {
 void MainWindow::retranslate() {
     m_settingsBtn->setText(TR("settings"));
     m_historyBtn->setText(TR("history"));
+    m_roomBtn->setToolTip(TR("roomTip"));
+    if (m_trayShow) m_trayShow->setText(TR("trayShow"));
+    if (m_trayQuit) m_trayQuit->setText(TR("trayQuit"));
+    if (m_roomWin) m_roomWin->retranslate();
+    updateRoomUi();
     m_miniBtn->setText(TR("mini"));
     m_miniBtn->setToolTip(TR("miniTip"));
     m_newBtn->setText(TR("newTask"));
@@ -878,6 +935,27 @@ void MainWindow::openSettings() {
         qApp->quit();
     });
 
+    body->addSpacing(10);
+
+    // 房間暱稱：共讀房間裡別人看到的名字
+    auto nickLabel = Kit::label(QString(), nullptr, 11);
+    auto nickEdit = new QLineEdit(QSettings().value("nickname").toString());
+    nickEdit->setMaxLength(16);
+    nickEdit->setFixedWidth(200);
+    connect(nickEdit, &QLineEdit::editingFinished, &dlg, [nickEdit] {
+        if (!nickEdit->text().trimmed().isEmpty())
+            QSettings().setValue("nickname", nickEdit->text().trimmed());
+    });
+    row(nickLabel, nickEdit);
+    body->addSpacing(10);
+
+    // Windows 通知：逾時、被戳、房間關閉時跳右下角通知
+    auto notifyLabel = Kit::label(QString(), nullptr, 11);
+    auto notifyToggle = new Kit::Toggle;
+    notifyToggle->setChecked(QSettings().value("notify", true).toBool());
+    connect(notifyToggle, &QAbstractButton::toggled, &dlg, [](bool on) { QSettings().setValue("notify", on); });
+    row(notifyLabel, notifyToggle);
+
     divider();
 
     // ======== 外觀 ========
@@ -950,6 +1028,8 @@ void MainWindow::openSettings() {
         langBox->setItemText(0, QString("%1（%2）").arg(TR("langSystem"),
                                                     I18n::nativeName(I18n::systemLang())));
         sizeLabel->setText(TR("uiSize"));
+        nickLabel->setText(TR("nickField"));
+        notifyLabel->setText(TR("notifyField"));
         sizeBox->setItemText(0, TR("sizeStandard"));
         restartNote->setText(TR("restartNote"));
         restartBtn->setText(TR("restartNow"));
@@ -981,4 +1061,113 @@ void MainWindow::openSettings() {
     });
 
     dlg.exec();
+}
+
+// ======================= 共讀房間 =======================
+
+void MainWindow::openRoom() {
+    if (m_room->inRoom()) {
+        showRoomWindow();
+        return;
+    }
+    // 第一次使用：先問暱稱，之後記住
+    QString nick = QSettings().value("nickname").toString();
+    if (nick.isEmpty()) {
+        nick = RoomDialog::askNickname(this, QString());
+        if (nick.isEmpty()) return;
+        QSettings().setValue("nickname", nick);
+    }
+    pushRoomState();                         // 先準備好自己的狀態，進房間後大家馬上看得到
+    RoomDialog dlg(m_room, nick, this);
+    if (dlg.exec() == QDialog::Accepted) {
+        pushRoomState();
+        showRoomWindow();
+    }
+    updateRoomUi();
+}
+
+void MainWindow::showRoomWindow() {
+    if (!m_roomWin) {
+        m_roomWin = new RoomWindow(m_room, this);
+        connect(m_roomWin, &RoomWindow::leaveRequested, this, &MainWindow::leaveRoom);
+        // 第一次打開放在主視窗右邊，可以並排
+        m_roomWin->adjustSize();
+        QPoint pos = frameGeometry().topRight() + QPoint(12, 0);
+        const QRect screen = this->screen()->availableGeometry();
+        if (pos.x() + m_roomWin->width() > screen.right())
+            pos.setX(screen.right() - m_roomWin->width() - 12);
+        m_roomWin->move(pos);
+    }
+    m_roomWin->show();
+    m_roomWin->raise();
+    m_roomWin->activateWindow();
+}
+
+void MainWindow::leaveRoom() {
+    QWidget *parent = (m_roomWin && m_roomWin->isVisible()) ? static_cast<QWidget *>(m_roomWin) : this;
+    if (!Kit::confirm(parent, TR("roomLeave"), TR("quoteName").arg(m_room->code()),
+                      m_room->isHost() ? TR("leaveHostNote") : TR("leaveGuestNote"),
+                      TR("leave"), Kit::Glyph::Exit))
+        return;
+    m_room->leave();
+    if (m_roomWin) m_roomWin->hide();
+    updateRoomUi();
+}
+
+void MainWindow::updateRoomUi() {
+    const bool in = m_room->inRoom();
+    m_roomBtn->setText(in ? "👥 " + m_room->code() : TR("room"));
+    if (m_roomBtn->property("inRoom").toBool() != in) {       // 在房間裡 → 按鈕變橘底
+        m_roomBtn->setProperty("inRoom", in);
+        m_roomBtn->style()->unpolish(m_roomBtn);
+        m_roomBtn->style()->polish(m_roomBtn);
+    }
+
+    // 小視窗的狀態點：順序跟房間視窗一樣
+    QList<QColor> colors;
+    QList<bool> online;
+    QStringList names;
+    if (in) {
+        const Style::Theme &t = Style::current();
+        for (const Member &m : m_room->sortedMembers()) {
+            QColor c = t.controlBorder;
+            if (!m.online) c = t.textDone;
+            else if (m.state == "over") c = t.accent;
+            else if (m.state == "focus") c = Style::focusGreen();
+            colors << c;
+            online << m.online;
+            names << m.name;
+        }
+    }
+    m_mini->setRoomDots(colors, online, names);
+}
+
+// 自己的狀態：專注／暫停／逾時／未開始
+void MainWindow::pushRoomState() {
+    QString state = "idle";
+    int remaining = 0;
+    if (m_current) {
+        remaining = m_timer->remaining();
+        const auto st = m_timer->state();
+        if (st != CountdownTimer::Idle && remaining < 0) state = "over";
+        else if (st == CountdownTimer::Running) state = "focus";
+        else if (st == CountdownTimer::Paused) state = "pause";
+    }
+    m_room->setMyState(state, m_current ? m_current->displayName() : QString(), remaining);
+}
+
+// ======================= Windows 通知 =======================
+
+void MainWindow::notify(const QString &text) {
+    if (!m_tray || !QSettings().value("notify", true).toBool()) return;
+    if (m_mini->isVisible()) return;                     // 小視窗開著 → 小視窗自己會提醒，不重複
+    if (isActiveWindow() && !isMinimized()) return;      // 正在看主視窗 → 不用通知
+    m_tray->showMessage("FOCUS-1", text, QIcon(Style::logoPath(256)), 5000);
+}
+
+void MainWindow::restoreFromTray() {
+    if (m_mini->isVisible()) m_mini->hide();
+    showNormal();
+    raise();
+    activateWindow();
 }

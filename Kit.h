@@ -9,6 +9,7 @@
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QPainter>
+#include <QPainterPath>
 #include <QPixmap>
 #include <QMouseEvent>
 #include <QGuiApplication>
@@ -30,7 +31,7 @@ inline QFont font(int pt, bool bold = false) {
 inline qreal bestDpr() { return qMax<qreal>(1.0, qGuiApp->devicePixelRatio()); }
 
 // ---------- 左上角的橘色圓圈圖示（全部用程式畫，任何解析度都清楚）----------
-enum class Glyph { Plus, Gear, Trash };
+enum class Glyph { Plus, Gear, Trash, Users, Exit, Hand };
 
 inline QPixmap circleIcon(Glyph g, qreal dpr = bestDpr()) {
     const Style::Theme &t = Style::current();
@@ -60,6 +61,31 @@ inline QPixmap circleIcon(Glyph g, qreal dpr = bestDpr()) {
             p.drawLine(QPointF(0, -6.2), QPointF(0, -8.6));
             p.rotate(45);
         }
+        break;
+    }
+    case Glyph::Users: {                                       // 兩個人：共讀房間
+        p.drawEllipse(QPointF(15.5, 14), 3.2, 3.2);
+        p.drawArc(QRectF(9.5, 19, 12, 10), 0 * 16, 180 * 16);
+        p.drawEllipse(QPointF(22.5, 15), 2.6, 2.6);
+        p.drawArc(QRectF(19, 19.5, 9, 8), 0 * 16, 180 * 16);
+        break;
+    }
+    case Glyph::Exit: {                                        // 門＋箭頭：離開房間
+        p.drawRoundedRect(QRectF(11, 11, 9, 14), 1.2, 1.2);
+        p.drawLine(QPointF(17, 18), QPointF(26, 18));
+        p.drawLine(QPointF(23, 15), QPointF(26, 18));
+        p.drawLine(QPointF(23, 21), QPointF(26, 18));
+        break;
+    }
+    case Glyph::Hand: {                                        // 鈴鐺：被提醒
+        QPainterPath bell;
+        bell.moveTo(12, 23);
+        bell.cubicTo(13.5, 21, 13, 14, 18, 13);
+        bell.cubicTo(23, 14, 22.5, 21, 24, 23);
+        bell.closeSubpath();
+        p.drawPath(bell);
+        p.drawLine(QPointF(16.5, 25.5), QPointF(19.5, 25.5));
+        p.drawLine(QPointF(18, 11), QPointF(18, 13));
         break;
     }
     case Glyph::Trash: {
@@ -124,7 +150,16 @@ QPushButton#Chip {
     background:transparent; color:{text}; border:1px solid {controlBorder}; border-radius:13px;
     padding:0 11px; min-height:26px; max-height:26px;
 }
-QPushButton#Chip:hover, QPushButton#Chip:checked { color:{accent}; border-color:{accent}; }
+QPushButton#Chip:hover, QPushButton#Chip:checked, QPushButton#Chip[hot="true"] { color:{accent}; border-color:{accent}; }
+QPushButton#Chip:disabled { color:{textDone}; border-color:{panelBorder}; }
+
+QLineEdit#CodeBox {
+    background:{lcd}; color:{lcdText}; border:1px solid {lcdBorder}; border-radius:6px;
+    padding:0; min-height:0; selection-background-color:{accent};
+}
+QLineEdit#CodeBox:focus, QLineEdit#CodeBox[error="true"] { border-color:{accent}; }
+QLabel#BigCode { background:{lcd}; color:{lcdText}; border:1px solid {lcdBorder}; border-radius:6px; padding:6px 0; }
+QLabel#Error { color:{accent}; }
 
 QPushButton#Link { background:transparent; border:none; color:{label}; padding:0; }
 QPushButton#Link:hover { color:{accent}; }
@@ -325,9 +360,9 @@ inline Shell makeShell(QDialog &dlg, Glyph glyph, int width) {
 // ---------- 確認視窗（刪除任務、清除紀錄共用）----------
 // 按 Enter 或 Esc 都是「取消」，要用滑鼠按確定才會執行，避免誤刪
 inline bool confirm(QWidget *parent, const QString &title, const QString &name,
-                    const QString &note, const QString &okText) {
+                    const QString &note, const QString &okText, Glyph glyph = Glyph::Trash) {
     QDialog dlg(parent);
-    Shell sh = makeShell(dlg, Glyph::Trash, 360);
+    Shell sh = makeShell(dlg, glyph, 360);
     sh.title->setText(title);
 
     if (!name.isEmpty()) {
