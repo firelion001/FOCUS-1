@@ -49,6 +49,8 @@ inline const QHash<QString, Row> &table() {
         {"menuLight",    {"淺色", "Light", "Terang"}},
         {"menuDark",     {"深色", "Dark", "Gelap"}},
 
+        {"noTask",       {"無任務", "No task", "Tidak ada tugas"}},
+
         // ---- 計時按鈕 ----
         {"pauseTip",     {"開始／暫停", "Start / Pause", "Mulai / Jeda"}},
         {"doneTip",      {"完成並記錄時間", "Finish and record the time", "Selesai dan catat waktu"}},

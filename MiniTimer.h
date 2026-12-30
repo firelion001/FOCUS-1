@@ -9,6 +9,8 @@ class MiniTimer : public QWidget {
 public:
     explicit MiniTimer(QWidget *parent = nullptr);
     void setTaskName(const QString &name);
+    void setNoTask();          // 清單裡沒有可以做的任務 → 顯示「無任務」
+    void retranslate();        // 切換語言時更新「無任務」
     void setRemaining(int seconds);
     void applyTheme();         // 切換深淺色時呼叫
 
@@ -29,4 +31,5 @@ private:
     QLabel *m_time;
     QPoint m_dragOffset;
     int m_remaining = 0;
+    bool m_hasTask = false;
 };

@@ -212,7 +212,10 @@ void MainWindow::selectTask(TaskItem *t) {
         t->setActive(true);
         m_timer->setTarget(t->minutes() * 60);
         m_ring->setTotal(t->minutes() * 60);
+        m_ring->setEmpty(false);
         m_mini->setTaskName(t->name());
+    } else {
+        showNoTask();
     }
     updateButtons();
 }
@@ -291,7 +294,14 @@ void MainWindow::selectNextUndone() {
         auto next = qobject_cast<TaskItem *>(m_taskLayout->itemAt(i)->widget());
         if (next && !next->isDone()) { selectTask(next); return; }
     }
+    showNoTask();                       // 清單空了，或全部都完成了
     updateButtons();
+}
+
+// 沒有可以做的任務：圓環與小視窗都顯示「無任務」
+void MainWindow::showNoTask() {
+    m_ring->setEmpty(true);
+    m_mini->setNoTask();
 }
 
 void MainWindow::addTask() {
@@ -325,8 +335,10 @@ void MainWindow::addTask() {
     form->addRow(TR("estimate"), minSpin);
     form->addRow(buttons);
 
-    if (dlg.exec() == QDialog::Accepted)
-        createTask(nameEdit->text().trimmed(), minSpin->value());
+    if (dlg.exec() == QDialog::Accepted) {
+        TaskItem *t = createTask(nameEdit->text().trimmed(), minSpin->value());
+        if (!m_current) selectTask(t);  // 原本是「無任務」→ 直接選新任務
+    }
 }
 
 void MainWindow::toggleMini() {
@@ -434,6 +446,8 @@ void MainWindow::retranslate() {
     for (int i = 0; i < m_themeActions.size(); ++i)
         m_themeActions[i]->setText(TR(menuKeys[i]));
     updateThemeButtonText();
+
+    m_mini->retranslate();
 
     // 每一列任務也要更新（提示文字、完成結果）
     for (int i = 0; i < m_taskLayout->count(); ++i)

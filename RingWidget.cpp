@@ -8,6 +8,7 @@ RingWidget::RingWidget(QWidget *parent) : QWidget(parent) {
 
 void RingWidget::setTotal(int s)     { m_total = qMax(1, s); update(); }
 void RingWidget::setRemaining(int s) { m_remaining = s;      update(); }
+void RingWidget::setEmpty(bool e)    { m_empty = e;          update(); }
 
 void RingWidget::paintEvent(QPaintEvent *) {
     const Style::Theme &t = Style::current();   // 每次重畫都拿目前主題的顏色
@@ -19,7 +20,7 @@ void RingWidget::paintEvent(QPaintEvent *) {
     p.translate(width() / 2.0, height() / 2.0);
     p.scale(side / 240.0, side / 240.0);
 
-    const bool over = m_remaining < 0;
+    const bool over = !m_empty && m_remaining < 0;
 
     // 1. 外圈底盤（淺色圓 + 細邊）
     p.setPen(QPen(t.dialLine, 1.2));
@@ -45,7 +46,7 @@ void RingWidget::paintEvent(QPaintEvent *) {
 
     // 4. 橘色進度弧：從 12 點鐘方向順時針，長度 = 剩餘比例
     //    Qt 角度單位是 1/16 度；0 度在 3 點鐘，逆時針為正
-    const qreal ratio = over ? 1.0 : qreal(m_remaining) / m_total;
+    const qreal ratio = m_empty ? 0.0 : over ? 1.0 : qreal(m_remaining) / m_total;
     p.setPen(QPen(over ? t.over : t.accent, 14, Qt::SolidLine, Qt::FlatCap));
     p.drawArc(ring, 90 * 16, int(-ratio * 360 * 16));
 
@@ -56,7 +57,7 @@ void RingWidget::paintEvent(QPaintEvent *) {
     p.drawRoundedRect(lcd, 5, 5);
 
     const int s = qAbs(m_remaining);
-    const QString text = QString("%1%2:%3")
+    const QString text = m_empty ? QString("--:--") : QString("%1%2:%3")
                              .arg(over ? "+" : "")
                              .arg(s / 60, 2, 10, QChar('0'))
                              .arg(s % 60, 2, 10, QChar('0'));

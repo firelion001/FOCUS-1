@@ -23,6 +23,7 @@ private:
     void finishCurrent();
     void completeTask(TaskItem *t);
     void selectNextUndone();
+    void showNoTask();
     void reopenTask(TaskItem *t);
     void deleteTask(TaskItem *t);
     void addTask();

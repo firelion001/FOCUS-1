@@ -1,5 +1,6 @@
 #include "MiniTimer.h"
 #include "Style.h"
+#include "I18n.h"
 #include <QLabel>
 #include <QHBoxLayout>
 #include <QMouseEvent>
@@ -48,18 +49,33 @@ MiniTimer::MiniTimer(QWidget *parent) : QWidget(parent) {
 }
 
 void MiniTimer::setTaskName(const QString &name) {
+    m_hasTask = true;
     m_name->setText(name.toUpper());
+    setRemaining(m_remaining);
     adjustSize();
+}
+
+void MiniTimer::setNoTask() {
+    m_hasTask = false;
+    m_name->setText(TR("noTask"));
+    setRemaining(0);
+    adjustSize();
+}
+
+void MiniTimer::retranslate() {
+    if (!m_hasTask) setNoTask();
 }
 
 void MiniTimer::setRemaining(int seconds) {
     m_remaining = seconds;
-    const bool over = seconds < 0;
+    const bool over = m_hasTask && seconds < 0;
     const int s = qAbs(seconds);
-    m_time->setText(QString("%1%2:%3")
-                        .arg(over ? "+" : "")
-                        .arg(s / 60, 2, 10, QChar('0'))
-                        .arg(s % 60, 2, 10, QChar('0')));
+    // 沒有任務時不顯示時間
+    m_time->setText(!m_hasTask ? QString("--:--")
+                               : QString("%1%2:%3")
+                                     .arg(over ? "+" : "")
+                                     .arg(s / 60, 2, 10, QChar('0'))
+                                     .arg(s % 60, 2, 10, QChar('0')));
 
     // 依目前主題與是否逾時決定顏色
     const Style::Theme &t = Style::current();
