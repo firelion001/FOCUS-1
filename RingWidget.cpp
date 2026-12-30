@@ -10,6 +10,7 @@ void RingWidget::setTotal(int s)     { m_total = qMax(1, s); update(); }
 void RingWidget::setRemaining(int s) { m_remaining = s;      update(); }
 
 void RingWidget::paintEvent(QPaintEvent *) {
+    const Style::Theme &t = Style::current();   // 每次重畫都拿目前主題的顏色
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
 
@@ -21,37 +22,37 @@ void RingWidget::paintEvent(QPaintEvent *) {
     const bool over = m_remaining < 0;
 
     // 1. 外圈底盤（淺色圓 + 細邊）
-    p.setPen(QPen(Style::DialLine, 1.2));
-    p.setBrush(Style::Dial);
+    p.setPen(QPen(t.dialLine, 1.2));
+    p.setBrush(t.dial);
     p.drawEllipse(QPointF(0, 0), 117, 117);
 
-    // 1.5 刻度：60 格，每 5 格（＝每 5 分鐘位置）一條長的
-    //     每畫一條就把畫布轉 6 度，轉完 360 度剛好回到原位
+    // 2. 刻度：60 格，每 5 格（＝每 5 分鐘位置）一條長的
+    //    每畫一條就把畫布轉 6 度，轉完 360 度剛好回到原位
     p.save();
     for (int i = 0; i < 60; ++i) {
         const bool major = (i % 5 == 0);
-        p.setPen(QPen(Style::Label, major ? 1.8 : 0.9, Qt::SolidLine, Qt::RoundCap));
+        p.setPen(QPen(t.label, major ? 1.8 : 0.9, Qt::SolidLine, Qt::RoundCap));
         p.drawLine(QPointF(0, -114), QPointF(0, major ? -105 : -109));
         p.rotate(6);
     }
     p.restore();
 
-    // 2. 灰色軌道
+    // 3. 灰色軌道
     const QRectF ring(-94, -94, 188, 188);
     p.setBrush(Qt::NoBrush);
-    p.setPen(QPen(Style::Track, 14, Qt::SolidLine, Qt::FlatCap));
+    p.setPen(QPen(t.track, 14, Qt::SolidLine, Qt::FlatCap));
     p.drawEllipse(ring);
 
-    // 3. 橘色進度弧：從 12 點鐘方向順時針，長度 = 剩餘比例
+    // 4. 橘色進度弧：從 12 點鐘方向順時針，長度 = 剩餘比例
     //    Qt 角度單位是 1/16 度；0 度在 3 點鐘，逆時針為正
     const qreal ratio = over ? 1.0 : qreal(m_remaining) / m_total;
-    p.setPen(QPen(over ? Style::Over : Style::Accent, 14, Qt::SolidLine, Qt::FlatCap));
+    p.setPen(QPen(over ? t.over : t.accent, 14, Qt::SolidLine, Qt::FlatCap));
     p.drawArc(ring, 90 * 16, int(-ratio * 360 * 16));
 
-    // 4. 中間黑色小螢幕
+    // 5. 中間黑色小螢幕
     const QRectF lcd(-50, -24, 100, 48);
-    p.setPen(Qt::NoPen);
-    p.setBrush(Style::Lcd);
+    p.setPen(t.dark ? QPen(t.lcdBorder, 1) : QPen(Qt::NoPen));
+    p.setBrush(t.lcd);
     p.drawRoundedRect(lcd, 5, 5);
 
     const int s = qAbs(m_remaining);
@@ -62,6 +63,6 @@ void RingWidget::paintEvent(QPaintEvent *) {
     QFont f = Style::monoFont(10);
     f.setPixelSize(over ? 22 : 26);
     p.setFont(f);
-    p.setPen(over ? Style::Accent : Style::LcdText);
+    p.setPen(over ? t.accent : t.lcdText);
     p.drawText(lcd, Qt::AlignCenter, text);
 }

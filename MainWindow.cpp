@@ -17,12 +17,15 @@
 #include <QApplication>
 #include <QScreen>
 #include <QDebug>
+#include <QSettings>
+#include <QPixmap>
+#include <QStyleHints>
+#include <QGuiApplication>
 
 MainWindow::MainWindow(QWidget *parent) : QWidget(parent) {
     setWindowTitle("FOCUS-1");
     setObjectName("Outer");
     setAttribute(Qt::WA_StyledBackground);
-    setStyleSheet(Style::Sheet);
     resize(820, 480);
 
     m_timer = new CountdownTimer(this);
@@ -36,7 +39,9 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent) {
     outer->setContentsMargins(16, 16, 16, 16);
     outer->addWidget(panel);
 
-    // ---- 最上排：FOCUS-1（左）＋ 小視窗按鈕 ④（右）----
+    // ---- 最上排：logo + FOCUS-1（左）＋ 深色模式、小視窗按鈕 ④（右）----
+    m_logo = new QLabel;
+    m_logo->setFixedSize(24, 24);
     auto title = new QLabel("FOCUS-1");
     title->setProperty("role", "caption");
     title->setFont(Style::monoFont(10));
@@ -46,9 +51,18 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent) {
     miniBtn->setCursor(Qt::PointingHandCursor);
     miniBtn->setToolTip("開啟置頂小視窗（雙擊小視窗可回到這裡）");
 
+    m_themeBtn = new QPushButton;
+    m_themeBtn->setObjectName("ThemeBtn");
+    m_themeBtn->setFont(Style::monoFont(10));
+    m_themeBtn->setCursor(Qt::PointingHandCursor);
+
     auto header = new QHBoxLayout;
+    header->setSpacing(8);
+    header->addWidget(m_logo);
     header->addWidget(title);
     header->addStretch();
+    header->addWidget(m_themeBtn);
+    header->addSpacing(12);
     header->addWidget(miniBtn);
 
     // ---- 左邊：圓環 ① ＋ 兩個按鈕 ③ ----
@@ -121,12 +135,21 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent) {
     connect(m_doneBtn,  &QPushButton::clicked, this, &MainWindow::finishCurrent);
     connect(newBtn,     &QPushButton::clicked, this, &MainWindow::addTask);
     connect(miniBtn,    &QPushButton::clicked, this, &MainWindow::toggleMini);
+    connect(m_themeBtn, &QPushButton::clicked, this, [this] { applyTheme(!Style::isDark()); });
     connect(m_mini, &MiniTimer::restoreRequested, this, [this] {
         m_mini->hide();
         showNormal();
         raise();
         activateWindow();
     });
+
+    // ================= 主題：讀取上次的設定 =================
+    // 第一次開啟時跟著系統（Qt 6.5 以上才能讀到系統深淺色）
+    bool systemDark = false;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
+    systemDark = QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark;
+#endif
+    applyTheme(QSettings().value("darkMode", systemDark).toBool());
 
     // ================= 範例任務 =================
     selectTask(createTask("機統習題 Ch4", 45));
@@ -212,7 +235,7 @@ void MainWindow::addTask() {
     // 自己做一個中文的新增視窗：任務名稱 + 預估分鐘
     QDialog dlg(this);
     dlg.setWindowTitle("新增任務");
-    dlg.setStyleSheet(Style::Sheet);
+    dlg.setStyleSheet(Style::sheet());
 
     auto nameEdit = new QLineEdit;
     nameEdit->setPlaceholderText("例如：機統習題 Ch5");
@@ -258,4 +281,18 @@ void MainWindow::updateButtons() {
     m_pauseBtn->setText(st == CountdownTimer::Running ? "❚❚" : "▶");
     m_pauseBtn->setEnabled(m_current != nullptr);
     m_doneBtn->setEnabled(m_current != nullptr && st != CountdownTimer::Idle);
+}
+
+// 切換深淺色：換顏色表 → 重新套 QSS 與調色盤 → 重畫自繪元件 → 記住設定
+void MainWindow::applyTheme(bool dark) {
+    Style::setDark(dark);
+    qApp->setPalette(Style::palette());
+    setStyleSheet(Style::sheet());
+    m_ring->update();
+    m_mini->applyTheme();
+    m_logo->setPixmap(QPixmap(Style::logoPath(64))
+                          .scaled(24, 24, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    m_themeBtn->setText(dark ? "☀ 淺色模式" : "☾ 深色模式");
+    m_themeBtn->setToolTip(dark ? "切換到淺色模式" : "切換到深色模式");
+    QSettings().setValue("darkMode", dark);
 }

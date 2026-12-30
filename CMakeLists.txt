@@ -4,10 +4,11 @@ project(FOCUS1 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTORCC ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
 
-add_executable(FOCUS1
+set(SOURCES
     main.cpp
     MainWindow.h MainWindow.cpp
     CountdownTimer.h CountdownTimer.cpp
@@ -15,5 +16,12 @@ add_executable(FOCUS1
     TaskItem.h TaskItem.cpp
     MiniTimer.h MiniTimer.cpp
     Style.h
+    resources.qrc
 )
+# Windows：讓 .exe 檔本身也有 logo 圖示
+if(WIN32)
+    list(APPEND SOURCES app.rc)
+endif()
+
+add_executable(FOCUS1 WIN32 ${SOURCES})
 target_link_libraries(FOCUS1 PRIVATE Qt6::Widgets)

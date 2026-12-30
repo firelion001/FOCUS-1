@@ -1,20 +1,53 @@
 #pragma once
 #include <QColor>
 #include <QFont>
+#include <QPalette>
+#include <QString>
 #include <QStringList>
+#include <QList>
+#include <QPair>
 
-// 所有顏色、字型、QSS 集中在這裡，要換風格只改這個檔
+// 所有顏色、字型、QSS 集中在這裡
+// 淺色／深色各一組 Theme，切換時整個程式重新套用 sheet() 與 palette()
 namespace Style {
-inline const QColor Panel   ("#EDEDEA");
-inline const QColor Dial    ("#F4F4F1");
-inline const QColor DialLine("#BDBDB7");
-inline const QColor Track   ("#D3D3CE");
-inline const QColor Accent  ("#E8572A");   // 唯一的強調色
-inline const QColor Over    ("#B83A14");   // 逾時的深紅
-inline const QColor Lcd     ("#141414");
-inline const QColor LcdText ("#F1F1EC");
-inline const QColor Label   ("#6B6B66");
-inline const QColor Text    ("#2C2C2A");
+
+struct Theme {
+    bool   dark;
+    QColor outer, panel, panelBorder;          // 視窗底、面板、面板邊框
+    QColor dial, dialLine, track;              // 圓環：底盤、底盤邊、灰色軌道
+    QColor accent, over, overBg;               // 橘色強調、逾時深紅、逾時底色
+    QColor lcd, lcdText, lcdBorder;            // 黑色小螢幕
+    QColor label, text, textDone;              // 次要字、主要字、完成後的灰字
+    QColor control, controlBorder, controlHover, input;   // 按鈕、勾選框、輸入框
+    QColor handle, handleBorder;               // 滑桿圓形把手
+};
+
+inline Theme light() {
+    return { false,
+             QColor("#E4E4E1"), QColor("#EDEDEA"), QColor("#B4B2A9"),
+             QColor("#F4F4F1"), QColor("#BDBDB7"), QColor("#D3D3CE"),
+             QColor("#E8572A"), QColor("#B83A14"), QColor("#FBEDE7"),
+             QColor("#141414"), QColor("#F1F1EC"), QColor("#141414"),
+             QColor("#6B6B66"), QColor("#2C2C2A"), QColor("#8A8A84"),
+             QColor("#F4F4F1"), QColor("#9A9A94"), QColor("#FFFFFF"), QColor("#FFFFFF"),
+             QColor("#FFFFFF"), QColor("#C9C9C4") };
+}
+
+inline Theme dark() {
+    return { true,
+             QColor("#0E0E0E"), QColor("#1C1C1B"), QColor("#3A3A38"),
+             QColor("#262624"), QColor("#444441"), QColor("#3A3A38"),
+             QColor("#E8572A"), QColor("#FF7A4D"), QColor("#3A1F16"),
+             QColor("#0A0A0A"), QColor("#F1F1EC"), QColor("#444441"),
+             QColor("#9A9A94"), QColor("#E4E4E1"), QColor("#6B6B66"),
+             QColor("#262624"), QColor("#5F5E5A"), QColor("#30302E"), QColor("#262624"),
+             QColor("#E4E4E1"), QColor("#888780") };
+}
+
+// 目前使用中的主題（整個程式共用一份）
+inline Theme &current() { static Theme t = light(); return t; }
+inline void setDark(bool on) { current() = on ? dark() : light(); }
+inline bool isDark() { return current().dark; }
 
 inline QFont monoFont(int pt, bool bold = false) {
     QFont f;
@@ -25,62 +58,107 @@ inline QFont monoFont(int pt, bool bold = false) {
     return f;
 }
 
-inline const char *Sheet = R"(
-QWidget#Outer { background:#E4E4E1; }
-QWidget#Panel { background:#EDEDEA; border:1px solid #B4B2A9; border-radius:16px; }
-QLabel { color:#2C2C2A; background:transparent; }
-QLabel[role="caption"] { color:#6B6B66; }
-QLabel[role="lcd"] {
-    background:#141414; color:#F1F1EC; border-radius:4px;
-    min-width:48px; max-width:48px; padding:4px 0;
+// 系統調色盤：對話框、選取文字、提示框等沒寫到 QSS 的地方用這個
+inline QPalette palette() {
+    const Theme &t = current();
+    QPalette p;
+    p.setColor(QPalette::Window,          t.panel);
+    p.setColor(QPalette::WindowText,      t.text);
+    p.setColor(QPalette::Base,            t.input);
+    p.setColor(QPalette::AlternateBase,   t.control);
+    p.setColor(QPalette::Text,            t.text);
+    p.setColor(QPalette::PlaceholderText, t.label);
+    p.setColor(QPalette::Button,          t.control);
+    p.setColor(QPalette::ButtonText,      t.text);
+    p.setColor(QPalette::ToolTipBase,     t.panel);
+    p.setColor(QPalette::ToolTipText,     t.text);
+    p.setColor(QPalette::Highlight,       t.accent);
+    p.setColor(QPalette::HighlightedText, QColor("#FFFFFF"));
+    return p;
 }
 
-QCheckBox { spacing:10px; color:#2C2C2A; background:transparent; }
-QCheckBox:checked, QCheckBox:disabled { color:#8A8A84; }
-QCheckBox::indicator {
-    width:16px; height:16px; border-radius:3px;
-    background:#F4F4F1; border:1px solid #9A9A94;
-}
-QCheckBox::indicator:checked { background:#E8572A; border-color:#E8572A; }
+// QSS 範本：{名稱} 會換成目前主題的顏色
+inline QString sheet() {
+    const Theme &t = current();
+    QString s = R"(
+QWidget#Outer { background:{outer}; }
+QWidget#Panel { background:{panel}; border:1px solid {panelBorder}; border-radius:16px; }
+QLabel { color:{text}; background:transparent; }
+QLabel[role="caption"] { color:{label}; }
+QToolTip { background:{panel}; color:{text}; border:1px solid {panelBorder}; }
 
 QSpinBox[role="lcd"] {
-    background:#141414; color:#F1F1EC; border:1px solid #141414; border-radius:4px;
-    padding:4px 0; selection-background-color:#E8572A;
+    background:{lcd}; color:{lcdText}; border:1px solid {lcdBorder}; border-radius:4px;
+    padding:4px 0; selection-background-color:{accent};
 }
-QSpinBox[role="lcd"]:focus { border:1px solid #E8572A; }
-QSpinBox[role="lcd"]:disabled { background:#6B6B66; color:#D3D3CE; border-color:#6B6B66; }
+QSpinBox[role="lcd"]:focus { border:1px solid {accent}; }
+QSpinBox[role="lcd"]:disabled { background:{control}; color:{label}; border-color:{controlBorder}; }
 
-QDialog { background:#EDEDEA; }
-QDialog QLabel { color:#2C2C2A; }
+QDialog { background:{panel}; }
+QDialog QLabel { color:{text}; }
 QDialog QLineEdit, QDialog QSpinBox {
-    background:#FFFFFF; color:#2C2C2A;              /* 明確指定字色，深色模式才不會白字白底 */
-    border:1px solid #9A9A94; border-radius:4px; padding:4px 6px; min-height:24px; min-width:180px;
-    selection-background-color:#E8572A; selection-color:#FFFFFF;
+    background:{input}; color:{text};
+    border:1px solid {controlBorder}; border-radius:4px; padding:4px 6px; min-height:24px; min-width:180px;
+    selection-background-color:{accent}; selection-color:#FFFFFF;
 }
 QDialog QPushButton { max-width:16777215; min-width:72px; }
 
+QCheckBox { spacing:10px; color:{text}; background:transparent; }
+QCheckBox:checked, QCheckBox:disabled { color:{textDone}; }
+QCheckBox::indicator {
+    width:16px; height:16px; border-radius:3px;
+    background:{control}; border:1px solid {controlBorder};
+}
+QCheckBox::indicator:checked { background:{accent}; border-color:{accent}; }
+
 QSlider { background:transparent; min-height:28px; }
-QSlider::groove:horizontal { height:4px; background:#D3D3CE; border-radius:2px; }
+QSlider::groove:horizontal { height:4px; background:{track}; border-radius:2px; }
 QSlider::handle:horizontal {
     width:20px; height:20px; margin:-8px 0; border-radius:10px;
-    background:#FFFFFF; border:1px solid #C9C9C4;
+    background:{handle}; border:1px solid {handleBorder};
 }
+QSlider::handle:horizontal:disabled { background:{track}; }
 
 QPushButton {
-    background:#F4F4F1; border:1px solid #9A9A94; border-radius:4px;
-    color:#2C2C2A; min-width:48px; max-width:48px; min-height:32px; max-height:32px;
+    background:{control}; border:1px solid {controlBorder}; border-radius:4px;
+    color:{text}; min-width:48px; max-width:48px; min-height:32px; max-height:32px;
 }
-QPushButton:hover { background:#FFFFFF; }
-QPushButton#Done { background:#E8572A; border:none; color:#FFFFFF; }
+QPushButton:hover { background:{controlHover}; }
+QPushButton:disabled { color:{textDone}; }
+QPushButton#Done { background:{accent}; border:none; color:#FFFFFF; }
 QPushButton#Done:hover { background:#F06A3F; }
-QPushButton#NewTask, QPushButton#MiniBtn {
-    background:transparent; border:none; color:#6B6B66;
+QPushButton#Done:disabled { background:{track}; color:{textDone}; }
+QPushButton#NewTask, QPushButton#MiniBtn, QPushButton#ThemeBtn {
+    background:transparent; border:none; color:{label};
     min-width:0; max-width:16777215; min-height:0; max-height:16777215; text-align:left;
 }
-QPushButton#NewTask:hover, QPushButton#MiniBtn:hover { color:#E8572A; }
+QPushButton#NewTask:hover, QPushButton#MiniBtn:hover, QPushButton#ThemeBtn:hover { color:{accent}; }
 
 QWidget#TaskItem { background:transparent; }
-QWidget#TaskItem[active="true"] { background:rgba(232, 87, 42, 0.08); border-radius:8px; }
+QWidget#TaskItem[active="true"] { background:rgba(232, 87, 42, 0.12); border-radius:8px; }
 QScrollArea, QScrollArea > QWidget > QWidget { background:transparent; border:none; }
+QScrollBar:vertical { background:transparent; width:8px; }
+QScrollBar::handle:vertical { background:{controlBorder}; border-radius:4px; min-height:24px; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height:0; }
 )";
+    const QList<QPair<QString, QColor>> tokens = {
+        {"outer", t.outer}, {"panel", t.panel}, {"panelBorder", t.panelBorder},
+        {"track", t.track}, {"accent", t.accent},
+        {"lcd", t.lcd}, {"lcdText", t.lcdText}, {"lcdBorder", t.lcdBorder},
+        {"label", t.label}, {"text", t.text}, {"textDone", t.textDone},
+        {"control", t.control}, {"controlBorder", t.controlBorder},
+        {"controlHover", t.controlHover}, {"input", t.input},
+        {"handle", t.handle}, {"handleBorder", t.handleBorder},
+    };
+    for (const auto &kv : tokens)
+        s.replace("{" + kv.first + "}", kv.second.name());
+    return s;
 }
+
+// 主題對應的 logo（放在 resources.qrc）
+inline QString logoPath(int size) {
+    const QString base = isDark() ? ":/icons/logo_dark" : ":/icons/logo_light";
+    return size <= 64 ? base + "_64.png" : base + ".png";
+}
+
+} // namespace Style

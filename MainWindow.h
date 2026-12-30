@@ -7,6 +7,7 @@ class TaskItem;
 class MiniTimer;
 class QPushButton;
 class QVBoxLayout;
+class QLabel;
 
 class MainWindow : public QWidget {
     Q_OBJECT
@@ -23,12 +24,15 @@ private:
     void addTask();
     void toggleMini();
     void updateButtons();
+    void applyTheme(bool dark);   // 深色／淺色模式
 
     CountdownTimer *m_timer;
     RingWidget *m_ring;
     MiniTimer *m_mini;
     QPushButton *m_pauseBtn;
     QPushButton *m_doneBtn;
+    QPushButton *m_themeBtn;
+    QLabel *m_logo;
     QVBoxLayout *m_taskLayout;
     TaskItem *m_current = nullptr;
 };

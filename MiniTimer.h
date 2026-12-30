@@ -10,6 +10,7 @@ public:
     explicit MiniTimer(QWidget *parent = nullptr);
     void setTaskName(const QString &name);
     void setRemaining(int seconds);
+    void applyTheme();         // 切換深淺色時呼叫
 
 signals:
     void restoreRequested();   // 雙擊時發出：請主視窗回來
@@ -20,7 +21,9 @@ protected:
     void mouseDoubleClickEvent(QMouseEvent *e) override;
 
 private:
+    QLabel *m_logo;
     QLabel *m_name;
     QLabel *m_time;
     QPoint m_dragOffset;
+    int m_remaining = 0;
 };
