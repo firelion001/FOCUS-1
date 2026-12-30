@@ -20,8 +20,13 @@ TaskItem::TaskItem(const QString &name, int minutes, QWidget *parent)
 
     m_check = new QCheckBox(name.toUpper());
     m_check->setFont(Style::monoFont(12));
-    // 勾選框不直接吃點擊：點整列＝選這項，完成要按左邊的 ✓ 才會記錄時間
-    m_check->setAttribute(Qt::WA_TransparentForMouseEvents);
+    m_check->setCursor(Qt::PointingHandCursor);
+    m_check->setToolTip("勾選表示完成");
+    // 按框框 → 先不要自己打勾，交給主視窗判斷要不要記錄時間，再由 markDone() 打勾
+    connect(m_check, &QCheckBox::clicked, this, [this] {
+        m_check->setChecked(false);
+        emit doneRequested(this);
+    });
 
     m_dot = new QLabel;
     m_dot->setFixedSize(8, 8);
@@ -99,14 +104,19 @@ void TaskItem::markDone(int actualSeconds) {
     QFont f = m_check->font();
     f.setStrikeOut(true);
     m_check->setFont(f);
+    m_check->setEnabled(false);          // 完成後不能再取消勾選
     m_slider->setEnabled(false);
     m_spin->setEnabled(false);
 
-    const int actualMin = (actualSeconds + 30) / 60;
-    const int diff = actualMin - minutes();
-    m_result->setText(QString("預估 %1 分 → 實際 %2 分（%3%4）")
-                          .arg(minutes()).arg(actualMin)
-                          .arg(diff >= 0 ? "+" : "").arg(diff));
+    if (actualSeconds < 0) {
+        m_result->setText("已完成（未計時）");
+    } else {
+        const int actualMin = (actualSeconds + 30) / 60;
+        const int diff = actualMin - minutes();
+        m_result->setText(QString("預估 %1 分 → 實際 %2 分（%3%4）")
+                              .arg(minutes()).arg(actualMin)
+                              .arg(diff >= 0 ? "+" : "").arg(diff));
+    }
     m_result->setVisible(true);
     setActive(false);
 }

@@ -36,7 +36,7 @@ QLabel[role="lcd"] {
 }
 
 QCheckBox { spacing:10px; color:#2C2C2A; background:transparent; }
-QCheckBox:checked { color:#8A8A84; }
+QCheckBox:checked, QCheckBox:disabled { color:#8A8A84; }
 QCheckBox::indicator {
     width:16px; height:16px; border-radius:3px;
     background:#F4F4F1; border:1px solid #9A9A94;
@@ -51,8 +51,11 @@ QSpinBox[role="lcd"]:focus { border:1px solid #E8572A; }
 QSpinBox[role="lcd"]:disabled { background:#6B6B66; color:#D3D3CE; border-color:#6B6B66; }
 
 QDialog { background:#EDEDEA; }
+QDialog QLabel { color:#2C2C2A; }
 QDialog QLineEdit, QDialog QSpinBox {
-    background:#FFFFFF; border:1px solid #9A9A94; border-radius:4px; padding:4px 6px; min-height:22px;
+    background:#FFFFFF; color:#2C2C2A;              /* 明確指定字色，深色模式才不會白字白底 */
+    border:1px solid #9A9A94; border-radius:4px; padding:4px 6px; min-height:24px; min-width:180px;
+    selection-background-color:#E8572A; selection-color:#FFFFFF;
 }
 QDialog QPushButton { max-width:16777215; min-width:72px; }
 

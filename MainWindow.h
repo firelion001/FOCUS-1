@@ -18,6 +18,8 @@ private:
     void selectTask(TaskItem *t);
     void startPause();
     void finishCurrent();
+    void completeTask(TaskItem *t);
+    void selectNextUndone();
     void addTask();
     void toggleMini();
     void updateButtons();

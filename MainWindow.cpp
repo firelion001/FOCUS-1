@@ -140,6 +140,7 @@ TaskItem *MainWindow::createTask(const QString &name, int minutes) {
     m_taskLayout->insertWidget(m_taskLayout->count() - 1, t);   // 插在 stretch 前面
 
     connect(t, &TaskItem::selected, this, &MainWindow::selectTask);
+    connect(t, &TaskItem::doneRequested, this, &MainWindow::completeTask);
     connect(t, &TaskItem::minutesChanged, this, [this, t](int m) {
         if (t != m_current) return;
         m_timer->setTarget(m * 60);     // 正在計時的那項改時間 → 立刻生效
@@ -179,7 +180,27 @@ void MainWindow::finishCurrent() {
     qDebug() << m_current->name() << "estimate" << estimate << "s, actual" << actual << "s";
 
     m_current = nullptr;
-    // 自動跳到下一個還沒完成的任務
+    selectNextUndone();
+}
+
+// 按任務前面的框框完成
+void MainWindow::completeTask(TaskItem *t) {
+    // 情況 1：就是正在計時（或暫停中）的那項 → 跟按 ✓ 一樣，記錄實際時間
+    if (t == m_current && m_timer->state() != CountdownTimer::Idle) {
+        finishCurrent();
+        return;
+    }
+    // 情況 2：還沒開始計時就勾掉 → 直接完成，不記錄時間
+    t->markDone(-1);
+    if (t == m_current) {
+        m_timer->reset();
+        m_current = nullptr;
+        selectNextUndone();
+    }
+}
+
+// 自動跳到下一個還沒完成的任務
+void MainWindow::selectNextUndone() {
     for (int i = 0; i < m_taskLayout->count(); ++i) {
         auto next = qobject_cast<TaskItem *>(m_taskLayout->itemAt(i)->widget());
         if (next && !next->isDone()) { selectTask(next); return; }

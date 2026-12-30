@@ -17,11 +17,12 @@ public:
     bool isDone() const;
 
     void setActive(bool on);          // 正在計時的那一項
-    void markDone(int actualSeconds); // 完成：記錄實際時間並劃線
+    void markDone(int actualSeconds); // 完成並劃線；actualSeconds < 0 表示沒有計時
 
 signals:
     void selected(TaskItem *self);    // 點這一列 → 開始計時這項
     void minutesChanged(int minutes);
+    void doneRequested(TaskItem *self); // 按了前面的框框，請主視窗處理完成
 
 protected:
     void mousePressEvent(QMouseEvent *e) override;
