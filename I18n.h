@@ -125,6 +125,11 @@ inline const QHash<QString, Row> &table() {
         // ---- 設定視窗 ----
         {"settingsTitle",{"設定", "Settings", "Pengaturan"}},
         {"language",     {"語言：", "Language:", "Bahasa:"}},
+        {"demoData",     {"示範資料：", "Demo data:", "Data contoh:"}},
+        {"demoCheck",    {"載入本學期範例紀錄", "Load this semester's sample records", "Muat catatan contoh semester ini"}},
+        {"demoNote",     {"9 科、36 筆讀書紀錄，可用來看歷史紀錄和智慧預估。關掉時只會刪除範例，不影響你自己的紀錄。",
+                          "36 study records across 9 courses, for trying History and smart estimates. Turning it off removes only the samples, never your own records.",
+                          "36 catatan belajar dari 9 mata kuliah untuk mencoba Riwayat dan perkiraan pintar. Mematikannya hanya menghapus contoh, bukan catatanmu."}},
         {"appearance",   {"外觀：", "Appearance:", "Tampilan:"}},
         {"langSystem",   {"跟隨系統", "Follow system", "Ikuti sistem"}},
         {"close",        {"關閉", "Close", "Tutup"}},

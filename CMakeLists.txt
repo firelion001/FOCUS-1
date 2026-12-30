@@ -18,6 +18,7 @@ set(SOURCES
     Style.h
     I18n.h
     History.h History.cpp
+    SampleData.cpp
     HistoryDialog.h HistoryDialog.cpp
     Estimator.h Estimator.cpp
     resources.qrc

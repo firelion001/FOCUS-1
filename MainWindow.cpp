@@ -26,6 +26,7 @@
 #include <QMenu>
 #include <QIcon>
 #include <QComboBox>
+#include <QCheckBox>
 #include <QButtonGroup>
 #include <QFrame>
 #include <QCompleter>
@@ -601,6 +602,18 @@ void MainWindow::openSettings() {
     themeBox->addItems({QString(), QString(), QString()});   // 文字在 refresh() 裡依語言設定
     themeBox->setCurrentIndex(m_themeMode);
 
+    // 示範資料：本學期各科的範例紀錄
+    auto demoLabel = new QLabel;
+    auto demoCheck = new QCheckBox;
+    demoCheck->setChecked(History::hasSampleData());
+    auto demoNote = new QLabel;
+    demoNote->setProperty("role", "caption");
+    demoNote->setWordWrap(true);
+    connect(demoCheck, &QCheckBox::toggled, &dlg, [](bool on) {
+        if (on) History::loadSampleData();
+        else    History::clearSampleData();   // 只刪示範資料，自己的紀錄不受影響
+    });
+
     auto closeBtn = new QPushButton;
     closeBtn->setObjectName("Done");
     connect(closeBtn, &QPushButton::clicked, &dlg, &QDialog::accept);
@@ -615,6 +628,9 @@ void MainWindow::openSettings() {
         themeBox->setItemText(0, QString("◐ ") + TR("menuSystem"));
         themeBox->setItemText(1, QString("☀ ") + TR("menuLight"));
         themeBox->setItemText(2, QString("☾ ") + TR("menuDark"));
+        demoLabel->setText(TR("demoData"));
+        demoCheck->setText(TR("demoCheck"));
+        demoNote->setText(TR("demoNote"));
         closeBtn->setText(TR("close"));
     };
     refresh();
@@ -635,6 +651,8 @@ void MainWindow::openSettings() {
     form->setSpacing(14);
     form->addRow(langLabel, langBox);
     form->addRow(themeLabel, themeBox);
+    form->addRow(demoLabel, demoCheck);
+    form->addRow(QString(), demoNote);
     auto btnRow = new QHBoxLayout;
     btnRow->addStretch();
     btnRow->addWidget(closeBtn);

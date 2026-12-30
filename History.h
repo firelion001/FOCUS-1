@@ -16,6 +16,7 @@ struct Record {
     int difficulty = 2;    // 難度：1 簡單、2 普通、3 困難
     int userEstimate = 0;  // 使用者自己估的秒數（0 = 舊紀錄沒有存）
     int suggested = 0;     // 系統建議的秒數（0 = 沒有建議）
+    bool sample = false;   // 是不是示範資料（關掉示範時只刪這些）
     QDateTime finishedAt;  // 完成時間
 };
 
@@ -25,10 +26,15 @@ struct NameCount {
 };
 
 bool open();                                                    // 程式啟動時開啟（沒有就建立）
-int  add(const Record &r);                                      // 新增一筆（完成時間自動填現在），回傳 id
+int  add(const Record &r);                                      // 新增一筆（沒給完成時間就填現在），回傳 id
 void remove(int id);                                            // 刪除一筆（取消完成時用）
 QList<Record> all();                                            // 全部紀錄，新的在前
 QList<Record> byName(const QString &name);                      // 同一個任務的紀錄，舊的在前
 QList<NameCount> taskNames();                                   // 做過的任務名稱，最近用過的在前
+
+// 示範資料（本學期各科的範例紀錄，在設定裡開關）
+void loadSampleData();                                          // 載入（會先清掉舊的示範資料）
+void clearSampleData();                                         // 只刪示範資料，不動自己的紀錄
+bool hasSampleData();
 
 } // namespace History
