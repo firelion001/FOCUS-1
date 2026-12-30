@@ -60,6 +60,14 @@ inline QFont monoFont(int pt, bool bold = false) {
     return f;
 }
 
+// 兩個顏色之間取中間色：t = 0 是 a，t = 1 是 b（逾時呼吸燈用）
+inline QColor mix(const QColor &a, const QColor &b, qreal t) {
+    t = qBound<qreal>(0.0, t, 1.0);
+    return QColor::fromRgbF(a.redF()   + (b.redF()   - a.redF())   * t,
+                            a.greenF() + (b.greenF() - a.greenF()) * t,
+                            a.blueF()  + (b.blueF()  - a.blueF())  * t);
+}
+
 // 系統調色盤：對話框、選取文字、提示框等沒寫到 QSS 的地方用這個
 inline QPalette palette() {
     const Theme &t = current();

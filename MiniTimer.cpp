@@ -88,16 +88,34 @@ void MiniTimer::setRemaining(int seconds) {
                                      .arg(s / 60, 2, 10, QChar('0'))
                                      .arg(s % 60, 2, 10, QChar('0')));
 
-    // 依目前主題與是否逾時決定顏色
+    applyColors();
+}
+
+void MiniTimer::setPulse(qreal p) {
+    m_pulse = p;
+    applyColors();
+}
+
+// 依目前主題、是否逾時、呼吸燈亮度決定顏色
+// 逾時時底色維持深色，只有外框和數字慢慢亮暗，才不會一直搶走注意力
+void MiniTimer::applyColors() {
     const Style::Theme &t = Style::current();
+    const bool over = m_hasTask && m_remaining < 0;
+    const bool breathing = over && m_pulse >= 0;
+
+    QColor border = t.panelBorder;
+    QColor number = t.lcdText;
+    if (over) {
+        border = breathing ? Style::mix(t.panelBorder, t.accent, 0.8 * m_pulse) : t.accent;
+        number = breathing ? Style::mix(t.lcd, t.over, 0.4 + 0.6 * m_pulse) : t.accent;
+    }
     m_card->setStyleSheet(QString("QWidget#MiniCard { background:%1; border:1px solid %2; border-radius:10px; }")
-                      .arg(over ? t.overBg.name() : t.panel.name(),
-                           over ? t.accent.name() : t.panelBorder.name()));
+                              .arg(t.panel.name(), border.name()));
     m_name->setStyleSheet(QString("color:%1; background:transparent;").arg(t.label.name()));
     m_end->setStyleSheet(QString("color:%1; background:transparent;")
                              .arg(m_endOver ? t.accent.name() : t.textDone.name()));
     m_time->setStyleSheet(QString("background:%1; color:%2; border-radius:4px; padding:2px 8px;")
-                              .arg(t.lcd.name(), over ? t.accent.name() : t.lcdText.name()));
+                              .arg(t.lcd.name(), number.name()));
 }
 
 void MiniTimer::setEndText(const QString &text, bool over) {

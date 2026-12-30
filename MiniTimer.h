@@ -13,6 +13,7 @@ public:
     void retranslate();        // 切換語言時更新「無任務」
     void setRemaining(int seconds);
     void setEndText(const QString &text, bool over);   // 名稱下面的小字：預計完成／已超過
+    void setPulse(qreal p);    // 逾時呼吸燈亮度 0～1；-1 = 不呼吸
     void applyTheme();         // 切換深淺色時呼叫
 
 signals:
@@ -26,11 +27,13 @@ protected:
 
 private:
     void updateLogo();
+    void applyColors();       // 依主題、是否逾時、呼吸燈亮度重新上色
     QWidget *m_card;          // 真正有圓角、有底色的那一塊
     QLabel *m_logo;
     QLabel *m_name;
     QLabel *m_end;            // 名稱下面那行小字
     bool m_endOver = false;
+    qreal m_pulse = -1;
     QLabel *m_time;
     QPoint m_dragOffset;
     int m_remaining = 0;

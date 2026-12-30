@@ -1,6 +1,7 @@
 #pragma once
 #include <QWidget>
 #include <QList>
+#include <QElapsedTimer>
 
 class CountdownTimer;
 class RingWidget;
@@ -34,6 +35,7 @@ private:
     void completeTask(TaskItem *t);
     void selectNextUndone();
     void showNoTask();
+    void updatePulse();                    // 逾時就開始呼吸燈，沒逾時就停
     void updateEndTime();                  // 「預計 12:51 完成」／「已超過 3 分鐘 · 現在 12:54」
     void reopenTask(TaskItem *t);
     void deleteTask(TaskItem *t);
@@ -67,6 +69,8 @@ private:
     QVBoxLayout *m_taskLayout;
     QWidget *m_listHost;
     QLabel *m_endLabel;                // 圓環下方的預計完成時間
+    QTimer *m_pulseTimer;              // 逾時呼吸燈：每 50 毫秒算一次亮度
+    QElapsedTimer m_pulseClock;
     QTimer *m_clock;                   // 每秒更新預計完成時間（暫停時也要往後推）
     QFrame *m_dropLine;                // 拖曳時顯示放下位置的橘線
     TaskItem *m_current = nullptr;

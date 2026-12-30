@@ -36,6 +36,8 @@
 #include <QSignalBlocker>
 #include <QTimer>
 #include <QTime>
+#include <QElapsedTimer>
+#include <cmath>
 #include <QStyle>
 #include <QDragEnterEvent>
 #include <QDragMoveEvent>
@@ -180,6 +182,18 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent) {
     m_clock->setInterval(1000);
     connect(m_clock, &QTimer::timeout, this, &MainWindow::updateEndTime);
     m_clock->start();
+
+    // 逾時呼吸燈：主畫面圓環＋數字、小視窗外框＋數字，同一個節奏（每 3 秒亮暗一次）
+    m_pulseTimer = new QTimer(this);
+    m_pulseTimer->setInterval(50);       // 每秒 20 次就夠順，不會太耗電
+    connect(m_pulseTimer, &QTimer::timeout, this, [this] {
+        constexpr double Period = 3000.0;                       // 一次亮暗 3 秒
+        constexpr double TwoPi = 6.283185307179586;
+        const double phase = double(m_pulseClock.elapsed()) / Period;
+        const qreal p = 0.5 - 0.5 * std::cos(phase * TwoPi);  // 0 → 1 → 0，平滑變化
+        m_ring->setPulse(p);
+        m_mini->setPulse(p);
+    });
     connect(m_timer, &CountdownTimer::stateChanged, this, &MainWindow::updateButtons);
     connect(m_timer, &CountdownTimer::overtimeStarted, this, [this] {
         QApplication::beep();
@@ -444,6 +458,19 @@ void MainWindow::updateEndTime() {
         m_endLabel->style()->polish(m_endLabel);
     }
     m_mini->setEndText(text, over);
+    updatePulse();
+}
+
+void MainWindow::updatePulse() {
+    const bool over = m_current && m_timer->remaining() < 0;
+    if (over && !m_pulseTimer->isActive()) {
+        m_pulseClock.start();           // 從最暗開始慢慢亮起來
+        m_pulseTimer->start();
+    } else if (!over && m_pulseTimer->isActive()) {
+        m_pulseTimer->stop();
+        m_ring->setPulse(-1);            // 回到一般顯示
+        m_mini->setPulse(-1);
+    }
 }
 
 void MainWindow::addTask() {

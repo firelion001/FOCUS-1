@@ -9,6 +9,7 @@ RingWidget::RingWidget(QWidget *parent) : QWidget(parent) {
 void RingWidget::setTotal(int s)     { m_total = qMax(1, s); update(); }
 void RingWidget::setRemaining(int s) { m_remaining = s;      update(); }
 void RingWidget::setEmpty(bool e)    { m_empty = e;          update(); }
+void RingWidget::setPulse(qreal p)   { m_pulse = p;          update(); }
 
 void RingWidget::paintEvent(QPaintEvent *) {
     const Style::Theme &t = Style::current();   // 每次重畫都拿目前主題的顏色
@@ -47,7 +48,10 @@ void RingWidget::paintEvent(QPaintEvent *) {
     // 4. 橘色進度弧：從 12 點鐘方向順時針，長度 = 剩餘比例
     //    Qt 角度單位是 1/16 度；0 度在 3 點鐘，逆時針為正
     const qreal ratio = m_empty ? 0.0 : over ? 1.0 : qreal(m_remaining) / m_total;
-    p.setPen(QPen(over ? t.over : t.accent, 14, Qt::SolidLine, Qt::FlatCap));
+    // 逾時：整圈變深橘色；呼吸燈開著時，透明度在 35%～100% 之間慢慢變化
+    QColor arc = over ? t.over : t.accent;
+    if (over && m_pulse >= 0) arc.setAlphaF(0.35 + 0.65 * m_pulse);
+    p.setPen(QPen(arc, 14, Qt::SolidLine, Qt::FlatCap));
     p.drawArc(ring, 90 * 16, int(-ratio * 360 * 16));
 
     // 5. 中間黑色小螢幕
@@ -64,6 +68,9 @@ void RingWidget::paintEvent(QPaintEvent *) {
     QFont f = Style::monoFont(10);
     f.setPixelSize(over ? 22 : 26);
     p.setFont(f);
-    p.setPen(over ? t.accent : t.lcdText);
+    // 逾時的數字跟著圓環一起呼吸：暗橘 ↔ 亮橘（不會完全消失，隨時看得清楚）
+    QColor numColor = over ? t.accent : t.lcdText;
+    if (over && m_pulse >= 0) numColor = Style::mix(t.lcd, t.over, 0.4 + 0.6 * m_pulse);
+    p.setPen(numColor);
     p.drawText(lcd, Qt::AlignCenter, text);
 }
