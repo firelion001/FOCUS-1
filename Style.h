@@ -207,11 +207,9 @@ QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height:0; }
     return s;
 }
 
-// 主題對應的 logo（放在 resources.qrc）
-// logo_light.png / logo_dark.png 是 1024×1024 高畫質版；_64 那張實際是 128×128，給小圖示用
-inline QString logoPath(int size) {
-    const QString base = isDark() ? ":/icons/logo_dark" : ":/icons/logo_light";
-    return size <= 64 ? base + "_64.png" : base + ".png";
+// 主題對應的 logo（放在 resources.qrc，1024×1024 高畫質版，需要多大由程式縮放）
+inline QString logoPath(int /*size*/ = 1024) {
+    return isDark() ? ":/icons/logo_dark.png" : ":/icons/logo_light.png";
 }
 
 } // namespace Style
