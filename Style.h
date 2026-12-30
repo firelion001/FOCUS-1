@@ -133,6 +133,8 @@ QPushButton#NewTask, QPushButton#MiniBtn, QPushButton#ThemeBtn {
     min-width:0; max-width:16777215; min-height:0; max-height:16777215; text-align:left;
 }
 QPushButton#NewTask:hover, QPushButton#MiniBtn:hover, QPushButton#ThemeBtn:hover { color:{accent}; }
+QPushButton#ThemeBtn::menu-indicator { width:0; image:none; }
+QMenu::indicator:checked { width:8px; height:8px; border-radius:4px; background:{accent}; margin-left:6px; }
 
 QPushButton#DeleteBtn {
     background:transparent; border:none; color:{label}; font-size:12px;

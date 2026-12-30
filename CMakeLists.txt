@@ -25,3 +25,6 @@ endif()
 
 add_executable(FOCUS1 WIN32 ${SOURCES})
 target_link_libraries(FOCUS1 PRIVATE Qt6::Widgets)
+if(WIN32)
+    target_link_libraries(FOCUS1 PRIVATE dwmapi)   # 標題列顏色
+endif()

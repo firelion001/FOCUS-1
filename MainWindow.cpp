@@ -19,6 +19,16 @@
 #include <QDebug>
 #include <QSettings>
 #include <QMessageBox>
+#include <QMenu>
+#include <QActionGroup>
+#include <QIcon>
+#ifdef Q_OS_WIN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <dwmapi.h>
+#endif
 #include <QPixmap>
 #include <QStyleHints>
 #include <QGuiApplication>
@@ -40,27 +50,34 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent) {
     outer->setContentsMargins(16, 16, 16, 16);
     outer->addWidget(panel);
 
-    // ---- 最上排：logo + FOCUS-1（左）＋ 深色模式、小視窗按鈕 ④（右）----
-    m_logo = new QLabel;
-    m_logo->setFixedSize(24, 24);
-    auto title = new QLabel("FOCUS-1");
-    title->setProperty("role", "caption");
-    title->setFont(Style::monoFont(10));
+    // ---- 最上排：只放右邊的「主題」和「小視窗 ④」（logo 和名稱已經在視窗標題列）----
     auto miniBtn = new QPushButton("⧉ 小視窗");
     miniBtn->setObjectName("MiniBtn");
     miniBtn->setFont(Style::monoFont(10));
     miniBtn->setCursor(Qt::PointingHandCursor);
     miniBtn->setToolTip("開啟置頂小視窗（雙擊小視窗可回到這裡）");
 
+    // 主題按鈕：點下去出現選單，三選一
     m_themeBtn = new QPushButton;
     m_themeBtn->setObjectName("ThemeBtn");
     m_themeBtn->setFont(Style::monoFont(10));
     m_themeBtn->setCursor(Qt::PointingHandCursor);
+    auto themeMenu = new QMenu(m_themeBtn);
+    auto group = new QActionGroup(themeMenu);   // 同一時間只能勾一個
+    const QStringList names = {"跟隨系統", "淺色", "深色"};
+    for (int i = 0; i < names.size(); ++i) {
+        QAction *a = themeMenu->addAction(names[i]);
+        a->setCheckable(true);
+        a->setData(i);                          // 0 = 跟隨系統、1 = 淺色、2 = 深色
+        group->addAction(a);
+        m_themeActions << a;
+    }
+    connect(group, &QActionGroup::triggered, this,
+            [this](QAction *a) { setThemeMode(a->data().toInt()); });
+    m_themeBtn->setMenu(themeMenu);
 
     auto header = new QHBoxLayout;
     header->setSpacing(8);
-    header->addWidget(m_logo);
-    header->addWidget(title);
     header->addStretch();
     header->addWidget(m_themeBtn);
     header->addSpacing(12);
@@ -136,7 +153,6 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent) {
     connect(m_doneBtn,  &QPushButton::clicked, this, &MainWindow::finishCurrent);
     connect(newBtn,     &QPushButton::clicked, this, &MainWindow::addTask);
     connect(miniBtn,    &QPushButton::clicked, this, &MainWindow::toggleMini);
-    connect(m_themeBtn, &QPushButton::clicked, this, [this] { applyTheme(!Style::isDark()); });
     connect(m_mini, &MiniTimer::restoreRequested, this, [this] {
         m_mini->hide();
         showNormal();
@@ -144,13 +160,14 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent) {
         activateWindow();
     });
 
-    // ================= 主題：讀取上次的設定 =================
-    // 第一次開啟時跟著系統（Qt 6.5 以上才能讀到系統深淺色）
-    bool systemDark = false;
+    // ================= 主題：讀取上次的設定（預設跟隨系統）=================
 #if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
-    systemDark = QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark;
+    // 電腦切換深淺色時，如果目前是「跟隨系統」就跟著換
+    connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this, [this] {
+        if (m_themeMode == ThemeSystem) applyTheme(systemIsDark());
+    });
 #endif
-    applyTheme(QSettings().value("darkMode", systemDark).toBool());
+    setThemeMode(QSettings().value("themeMode", ThemeSystem).toInt());
 
     // ================= 範例任務 =================
     selectTask(createTask("機統習題 Ch4", 45));
@@ -319,16 +336,67 @@ void MainWindow::updateButtons() {
     m_doneBtn->setEnabled(m_current != nullptr && st != CountdownTimer::Idle);
 }
 
-// 切換深淺色：換顏色表 → 重新套 QSS 與調色盤 → 重畫自繪元件 → 記住設定
+// 電腦目前是不是深色模式（Qt 6.5 以上才讀得到，舊版一律當作淺色）
+bool MainWindow::systemIsDark() const {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
+    return QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark;
+#else
+    return false;
+#endif
+}
+
+// 選擇主題模式：0 跟隨系統、1 淺色、2 深色
+void MainWindow::setThemeMode(int mode) {
+    m_themeMode = qBound(0, mode, 2);
+    QSettings().setValue("themeMode", m_themeMode);
+    m_themeActions[m_themeMode]->setChecked(true);
+
+    const QStringList labels = {"◐ 跟隨系統 ▾", "☀ 淺色 ▾", "☾ 深色 ▾"};
+    m_themeBtn->setText(labels[m_themeMode]);
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+    // Qt 6.8+：告訴系統這個程式要用哪種配色，macOS 的標題列也會跟著變深／淺
+    // 跟隨系統時要先設回 Unknown，才讀得到電腦真正的設定
+    const Qt::ColorScheme schemes[] = {Qt::ColorScheme::Unknown,
+                                       Qt::ColorScheme::Light, Qt::ColorScheme::Dark};
+    QGuiApplication::styleHints()->setColorScheme(schemes[m_themeMode]);
+#endif
+
+    applyTheme(m_themeMode == ThemeSystem ? systemIsDark() : m_themeMode == ThemeDark);
+}
+
+// 套用深淺色：換顏色表 → 重新套 QSS 與調色盤 → 重畫自繪元件 → 換圖示 → 換標題列顏色
 void MainWindow::applyTheme(bool dark) {
     Style::setDark(dark);
     qApp->setPalette(Style::palette());
     setStyleSheet(Style::sheet());
     m_ring->update();
     m_mini->applyTheme();
-    m_logo->setPixmap(QPixmap(Style::logoPath(64))
-                          .scaled(24, 24, Qt::KeepAspectRatio, Qt::SmoothTransformation));
-    m_themeBtn->setText(dark ? "☀ 淺色模式" : "☾ 深色模式");
-    m_themeBtn->setToolTip(dark ? "切換到淺色模式" : "切換到深色模式");
-    QSettings().setValue("darkMode", dark);
+
+    // 視窗標題列（app bar）與工作列的 logo 也跟著換深色版／淺色版
+    const QIcon icon(Style::logoPath(256));
+    setWindowIcon(icon);
+    qApp->setWindowIcon(icon);
+
+    updateTitleBar();
+}
+
+// 讓標題列的顏色跟 app 背景一樣
+void MainWindow::updateTitleBar() {
+#ifdef Q_OS_WIN
+    // Windows 10 (20H1) 以上：深色標題列；Windows 11 以上：可以指定任意顏色
+    const Style::Theme &t = Style::current();
+    HWND hwnd = reinterpret_cast<HWND>(winId());
+    const BOOL dark = t.dark ? TRUE : FALSE;
+    DwmSetWindowAttribute(hwnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof(dark));
+
+    auto toColorRef = [](const QColor &c) { return RGB(c.red(), c.green(), c.blue()); };
+    const COLORREF caption = toColorRef(t.outer);     // 標題列底色 = 視窗外框底色
+    const COLORREF text    = toColorRef(t.text);      // 標題文字顏色
+    const COLORREF border  = toColorRef(t.outer);     // 視窗邊框
+    DwmSetWindowAttribute(hwnd, 35 /* DWMWA_CAPTION_COLOR */, &caption, sizeof(caption));
+    DwmSetWindowAttribute(hwnd, 36 /* DWMWA_TEXT_COLOR */,    &text,    sizeof(text));
+    DwmSetWindowAttribute(hwnd, 34 /* DWMWA_BORDER_COLOR */,  &border,  sizeof(border));
+#endif
+    // macOS／Linux：標題列由系統畫，Qt 6.8 以上會跟著上面設定的深淺色走
 }
