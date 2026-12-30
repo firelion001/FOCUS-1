@@ -34,6 +34,13 @@ private:
     void applyTheme(bool dark);      // 真正換顏色
     void updateTitleBar();           // 標題列顏色跟 app 一樣（Windows）
     bool systemIsDark() const;
+    void updateThemeButtonText();
+
+    // ---- 語言 ----
+    enum LangMode { LangSystem = 0, LangZh = 1, LangEn = 2, LangId = 3 };
+    void setLanguageMode(int mode);  // 跟隨系統／中文／English／Indonesia
+    void retranslate();              // 把所有文字換成目前語言
+    void openSettings();             // 設定視窗
 
     CountdownTimer *m_timer;
     RingWidget *m_ring;
@@ -41,8 +48,12 @@ private:
     QPushButton *m_pauseBtn;
     QPushButton *m_doneBtn;
     QPushButton *m_themeBtn;
+    QPushButton *m_settingsBtn;
+    QPushButton *m_miniBtn;
+    QPushButton *m_newBtn;
     QList<QAction *> m_themeActions;
     int m_themeMode = ThemeSystem;
+    int m_langMode = LangSystem;
     QVBoxLayout *m_taskLayout;
     TaskItem *m_current = nullptr;
 };

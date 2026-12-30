@@ -4,6 +4,7 @@
 #include "TaskItem.h"
 #include "MiniTimer.h"
 #include "Style.h"
+#include "I18n.h"
 #include <QPushButton>
 #include <QLabel>
 #include <QHBoxLayout>
@@ -22,6 +23,7 @@
 #include <QMenu>
 #include <QActionGroup>
 #include <QIcon>
+#include <QComboBox>
 #ifdef Q_OS_WIN
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -51,11 +53,16 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent) {
     outer->addWidget(panel);
 
     // ---- 最上排：只放右邊的「主題」和「小視窗 ④」（logo 和名稱已經在視窗標題列）----
-    auto miniBtn = new QPushButton("⧉ 小視窗");
-    miniBtn->setObjectName("MiniBtn");
-    miniBtn->setFont(Style::monoFont(10));
-    miniBtn->setCursor(Qt::PointingHandCursor);
-    miniBtn->setToolTip("開啟置頂小視窗（雙擊小視窗可回到這裡）");
+    // 文字都在 retranslate() 裡設定，切換語言時才能一起更新
+    m_miniBtn = new QPushButton;
+    m_miniBtn->setObjectName("MiniBtn");
+    m_miniBtn->setFont(Style::monoFont(10));
+    m_miniBtn->setCursor(Qt::PointingHandCursor);
+
+    m_settingsBtn = new QPushButton;
+    m_settingsBtn->setObjectName("MiniBtn");      // 跟小視窗按鈕同樣式
+    m_settingsBtn->setFont(Style::monoFont(10));
+    m_settingsBtn->setCursor(Qt::PointingHandCursor);
 
     // 主題按鈕：點下去出現選單，三選一
     m_themeBtn = new QPushButton;
@@ -64,9 +71,8 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent) {
     m_themeBtn->setCursor(Qt::PointingHandCursor);
     auto themeMenu = new QMenu(m_themeBtn);
     auto group = new QActionGroup(themeMenu);   // 同一時間只能勾一個
-    const QStringList names = {"跟隨系統", "淺色", "深色"};
-    for (int i = 0; i < names.size(); ++i) {
-        QAction *a = themeMenu->addAction(names[i]);
+    for (int i = 0; i < 3; ++i) {
+        QAction *a = themeMenu->addAction(QString());   // 文字在 retranslate() 設定
         a->setCheckable(true);
         a->setData(i);                          // 0 = 跟隨系統、1 = 淺色、2 = 深色
         group->addAction(a);
@@ -79,20 +85,20 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent) {
     auto header = new QHBoxLayout;
     header->setSpacing(8);
     header->addStretch();
+    header->addWidget(m_settingsBtn);
+    header->addSpacing(12);
     header->addWidget(m_themeBtn);
     header->addSpacing(12);
-    header->addWidget(miniBtn);
+    header->addWidget(m_miniBtn);
 
     // ---- 左邊：圓環 ① ＋ 兩個按鈕 ③ ----
     m_ring = new RingWidget;
 
     m_pauseBtn = new QPushButton("▶");
     m_pauseBtn->setFont(Style::monoFont(12));
-    m_pauseBtn->setToolTip("開始／暫停");
     m_doneBtn = new QPushButton("✓");
     m_doneBtn->setObjectName("Done");
     m_doneBtn->setFont(Style::monoFont(13, true));
-    m_doneBtn->setToolTip("完成並記錄時間");
 
     auto btns = new QHBoxLayout;
     btns->setSpacing(10);
@@ -118,14 +124,14 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent) {
     scroll->setWidgetResizable(true);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 
-    auto newBtn = new QPushButton("+ 新增任務");
-    newBtn->setObjectName("NewTask");
-    newBtn->setFont(Style::monoFont(10));
-    newBtn->setCursor(Qt::PointingHandCursor);
+    m_newBtn = new QPushButton;
+    m_newBtn->setObjectName("NewTask");
+    m_newBtn->setFont(Style::monoFont(10));
+    m_newBtn->setCursor(Qt::PointingHandCursor);
 
     auto right = new QVBoxLayout;
     right->addWidget(scroll, 1);
-    right->addWidget(newBtn);
+    right->addWidget(m_newBtn);
 
     // ---- 組合 ----
     auto body = new QHBoxLayout;
@@ -151,14 +157,18 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent) {
 
     connect(m_pauseBtn, &QPushButton::clicked, this, &MainWindow::startPause);
     connect(m_doneBtn,  &QPushButton::clicked, this, &MainWindow::finishCurrent);
-    connect(newBtn,     &QPushButton::clicked, this, &MainWindow::addTask);
-    connect(miniBtn,    &QPushButton::clicked, this, &MainWindow::toggleMini);
+    connect(m_newBtn,      &QPushButton::clicked, this, &MainWindow::addTask);
+    connect(m_miniBtn,     &QPushButton::clicked, this, &MainWindow::toggleMini);
+    connect(m_settingsBtn, &QPushButton::clicked, this, &MainWindow::openSettings);
     connect(m_mini, &MiniTimer::restoreRequested, this, [this] {
         m_mini->hide();
         showNormal();
         raise();
         activateWindow();
     });
+
+    // ================= 語言：讀取上次的設定（預設跟隨電腦的語言）=================
+    setLanguageMode(QSettings().value("languageMode", LangSystem).toInt());
 
     // ================= 主題：讀取上次的設定（預設跟隨系統）=================
 #if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
@@ -253,12 +263,12 @@ void MainWindow::reopenTask(TaskItem *t) {
 void MainWindow::deleteTask(TaskItem *t) {
     const bool running = (t == m_current && m_timer->state() != CountdownTimer::Idle);
     QMessageBox box(this);
-    box.setWindowTitle("刪除任務");
+    box.setWindowTitle(TR("deleteTask"));
     box.setIcon(QMessageBox::Question);
-    box.setText(QString("確定要刪除「%1」嗎？").arg(t->name()));
-    if (running) box.setInformativeText("這個任務正在計時，刪除後計時會停止，時間不會被記錄。");
-    auto yes = box.addButton("刪除", QMessageBox::DestructiveRole);
-    box.addButton("取消", QMessageBox::RejectRole);
+    box.setText(TR("delConfirm").arg(t->name()));
+    if (running) box.setInformativeText(TR("delRunning"));
+    auto yes = box.addButton(TR("delete"), QMessageBox::DestructiveRole);
+    box.addButton(TR("cancel"), QMessageBox::RejectRole);
     yes->setObjectName("Done");          // 套用橘色按鈕樣式
     box.setStyleSheet(Style::sheet() + "QMessageBox QPushButton { max-width:16777215; min-width:72px; }");
     box.exec();
@@ -287,20 +297,20 @@ void MainWindow::selectNextUndone() {
 void MainWindow::addTask() {
     // 自己做一個中文的新增視窗：任務名稱 + 預估分鐘
     QDialog dlg(this);
-    dlg.setWindowTitle("新增任務");
+    dlg.setWindowTitle(TR("addTitle"));
     dlg.setStyleSheet(Style::sheet());
 
     auto nameEdit = new QLineEdit;
-    nameEdit->setPlaceholderText("例如：機統習題 Ch5");
+    nameEdit->setPlaceholderText(TR("namePh"));
 
     auto minSpin = new QSpinBox;
     minSpin->setRange(1, 180);
     minSpin->setValue(25);              // 之後改成帶入智慧預估的建議時間
-    minSpin->setSuffix(" 分鐘");
+    minSpin->setSuffix(TR("minSuffix"));
 
     auto buttons = new QDialogButtonBox;
-    auto okBtn = buttons->addButton("新增", QDialogButtonBox::AcceptRole);
-    buttons->addButton("取消", QDialogButtonBox::RejectRole);
+    auto okBtn = buttons->addButton(TR("add"), QDialogButtonBox::AcceptRole);
+    buttons->addButton(TR("cancel"), QDialogButtonBox::RejectRole);
     okBtn->setObjectName("Done");       // 套用橘色按鈕樣式
     okBtn->setEnabled(false);
     connect(nameEdit, &QLineEdit::textChanged, okBtn,
@@ -311,8 +321,8 @@ void MainWindow::addTask() {
     auto form = new QFormLayout(&dlg);
     form->setContentsMargins(20, 20, 20, 16);
     form->setSpacing(12);
-    form->addRow("任務名稱：", nameEdit);
-    form->addRow("預估時間：", minSpin);
+    form->addRow(TR("taskName"), nameEdit);
+    form->addRow(TR("estimate"), minSpin);
     form->addRow(buttons);
 
     if (dlg.exec() == QDialog::Accepted)
@@ -351,8 +361,7 @@ void MainWindow::setThemeMode(int mode) {
     QSettings().setValue("themeMode", m_themeMode);
     m_themeActions[m_themeMode]->setChecked(true);
 
-    const QStringList labels = {"◐ 跟隨系統 ▾", "☀ 淺色 ▾", "☾ 深色 ▾"};
-    m_themeBtn->setText(labels[m_themeMode]);
+    updateThemeButtonText();
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
     // Qt 6.8+：告訴系統這個程式要用哪種配色，macOS 的標題列也會跟著變深／淺
@@ -399,4 +408,86 @@ void MainWindow::updateTitleBar() {
     DwmSetWindowAttribute(hwnd, 34 /* DWMWA_BORDER_COLOR */,  &border,  sizeof(border));
 #endif
     // macOS／Linux：標題列由系統畫，Qt 6.8 以上會跟著上面設定的深淺色走
+}
+
+// ======================= 語言 =======================
+
+// 0 = 跟隨系統、1 = 中文、2 = English、3 = Indonesia
+void MainWindow::setLanguageMode(int mode) {
+    m_langMode = qBound(0, mode, 3);
+    QSettings().setValue("languageMode", m_langMode);
+    I18n::current() = (m_langMode == LangSystem) ? I18n::systemLang()
+                                                 : I18n::Lang(m_langMode - 1);
+    retranslate();
+}
+
+// 把畫面上所有文字換成目前語言
+void MainWindow::retranslate() {
+    m_settingsBtn->setText(TR("settings"));
+    m_miniBtn->setText(TR("mini"));
+    m_miniBtn->setToolTip(TR("miniTip"));
+    m_newBtn->setText(TR("newTask"));
+    m_pauseBtn->setToolTip(TR("pauseTip"));
+    m_doneBtn->setToolTip(TR("doneTip"));
+
+    const char *menuKeys[] = {"menuSystem", "menuLight", "menuDark"};
+    for (int i = 0; i < m_themeActions.size(); ++i)
+        m_themeActions[i]->setText(TR(menuKeys[i]));
+    updateThemeButtonText();
+
+    // 每一列任務也要更新（提示文字、完成結果）
+    for (int i = 0; i < m_taskLayout->count(); ++i)
+        if (auto t = qobject_cast<TaskItem *>(m_taskLayout->itemAt(i)->widget()))
+            t->retranslate();
+}
+
+void MainWindow::updateThemeButtonText() {
+    const char *keys[] = {"themeSystem", "themeLight", "themeDark"};
+    m_themeBtn->setText(TR(keys[m_themeMode]));
+}
+
+// 設定視窗（之後要加的設定也放這裡）
+void MainWindow::openSettings() {
+    QDialog dlg(this);
+    dlg.setStyleSheet(Style::sheet() + "QDialog QComboBox { min-width:200px; }");
+
+    auto langLabel = new QLabel;
+    auto langBox = new QComboBox;
+    // 第一個選項「跟隨系統」後面加上目前偵測到的語言，例如「跟隨系統（English）」
+    langBox->addItem(QString());
+    langBox->addItem(I18n::nativeName(I18n::Zh));
+    langBox->addItem(I18n::nativeName(I18n::En));
+    langBox->addItem(I18n::nativeName(I18n::Id));
+    langBox->setCurrentIndex(m_langMode);
+
+    auto closeBtn = new QPushButton;
+    closeBtn->setObjectName("Done");
+    connect(closeBtn, &QPushButton::clicked, &dlg, &QDialog::accept);
+
+    // 設定視窗自己的文字，換語言時也要立刻更新
+    auto refresh = [&] {
+        dlg.setWindowTitle(TR("settingsTitle"));
+        langLabel->setText(TR("language"));
+        langBox->setItemText(0, QString("%1（%2）").arg(TR("langSystem"),
+                                                    I18n::nativeName(I18n::systemLang())));
+        closeBtn->setText(TR("close"));
+    };
+    refresh();
+
+    // 選了就立刻套用，不用按確定
+    connect(langBox, &QComboBox::currentIndexChanged, &dlg, [&](int i) {
+        setLanguageMode(i);
+        refresh();
+    });
+
+    auto form = new QFormLayout(&dlg);
+    form->setContentsMargins(24, 24, 24, 20);
+    form->setSpacing(14);
+    form->addRow(langLabel, langBox);
+    auto btnRow = new QHBoxLayout;
+    btnRow->addStretch();
+    btnRow->addWidget(closeBtn);
+    form->addRow(btnRow);
+
+    dlg.exec();
 }

@@ -1,5 +1,6 @@
 #include "TaskItem.h"
 #include "Style.h"
+#include "I18n.h"
 #include <QCheckBox>
 #include <QSlider>
 #include <QSpinBox>
@@ -24,7 +25,6 @@ TaskItem::TaskItem(const QString &name, int minutes, QWidget *parent)
     m_check = new QCheckBox(name.toUpper());
     m_check->setFont(Style::monoFont(12));
     m_check->setCursor(Qt::PointingHandCursor);
-    m_check->setToolTip("勾選表示完成，再按一次可取消");
     // 按框框時，checked 是「按下後」的新狀態
     connect(m_check, &QCheckBox::clicked, this, [this](bool checked) {
         if (checked) {
@@ -46,7 +46,6 @@ TaskItem::TaskItem(const QString &name, int minutes, QWidget *parent)
     // 刪除按鈕：右上角的小 ✕
     m_deleteBtn = new QPushButton("✕");
     m_deleteBtn->setObjectName("DeleteBtn");
-    m_deleteBtn->setToolTip("刪除任務");
     m_deleteBtn->setCursor(Qt::PointingHandCursor);
     connect(m_deleteBtn, &QPushButton::clicked, this, [this] { emit deleteRequested(this); });
 
@@ -67,7 +66,6 @@ TaskItem::TaskItem(const QString &name, int minutes, QWidget *parent)
     m_spin->setKeyboardTracking(false);      // 打完按 Enter 或點別處才生效
     m_spin->setFixedWidth(56);
     m_spin->setFont(Style::monoFont(13));
-    m_spin->setToolTip("可直接輸入分鐘數");
     m_spin->setCursor(Qt::IBeamCursor);
 
     m_result = new QLabel;
@@ -106,6 +104,27 @@ TaskItem::TaskItem(const QString &name, int minutes, QWidget *parent)
     v->addLayout(top);
     v->addLayout(bottom);
     v->addWidget(m_result);
+
+    retranslate();
+}
+
+// 所有會隨語言改變的文字都放這裡
+void TaskItem::retranslate() {
+    m_check->setToolTip(TR("checkTip"));
+    m_deleteBtn->setToolTip(TR("deleteTip"));
+    m_spin->setToolTip(TR("spinTip"));
+    if (isDone()) updateResult();
+}
+
+void TaskItem::updateResult() {
+    if (m_doneSeconds < 0) {
+        m_result->setText(TR("doneNoTime"));
+    } else {
+        const int actualMin = (m_doneSeconds + 30) / 60;
+        const int diff = actualMin - minutes();
+        m_result->setText(TR("doneResult").arg(minutes()).arg(actualMin)
+                                         .arg(diff >= 0 ? "+" : "").arg(diff));
+    }
 }
 
 int TaskItem::minutes() const { return m_spin->value(); }
@@ -126,15 +145,8 @@ void TaskItem::markDone(int actualSeconds) {
     m_slider->setEnabled(false);
     m_spin->setEnabled(false);
 
-    if (actualSeconds < 0) {
-        m_result->setText("已完成（未計時）");
-    } else {
-        const int actualMin = (actualSeconds + 30) / 60;
-        const int diff = actualMin - minutes();
-        m_result->setText(QString("預估 %1 分 → 實際 %2 分（%3%4）")
-                              .arg(minutes()).arg(actualMin)
-                              .arg(diff >= 0 ? "+" : "").arg(diff));
-    }
+    m_doneSeconds = actualSeconds;
+    updateResult();
     m_result->setVisible(true);
     setActive(false);
 }
@@ -146,6 +158,7 @@ void TaskItem::reopen() {
     m_check->setFont(f);
     m_slider->setEnabled(true);
     m_spin->setEnabled(true);
+    m_doneSeconds = -1;
     m_result->clear();
     m_result->setVisible(false);
 }
@@ -153,11 +166,11 @@ void TaskItem::reopen() {
 void TaskItem::contextMenuEvent(QContextMenuEvent *e) {
     QMenu menu(this);
     if (isDone())
-        menu.addAction("取消完成", this, [this] { emit reopenRequested(this); });
+        menu.addAction(TR("undoDone"), this, [this] { emit reopenRequested(this); });
     else
-        menu.addAction("標記完成", this, [this] { emit doneRequested(this); });
+        menu.addAction(TR("markDone"), this, [this] { emit doneRequested(this); });
     menu.addSeparator();
-    menu.addAction("刪除任務", this, [this] { emit deleteRequested(this); });
+    menu.addAction(TR("deleteTask"), this, [this] { emit deleteRequested(this); });
     menu.exec(e->globalPos());
 }
 

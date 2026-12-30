@@ -19,8 +19,10 @@ protected:
     void mousePressEvent(QMouseEvent *e) override;
     void mouseMoveEvent(QMouseEvent *e) override;
     void mouseDoubleClickEvent(QMouseEvent *e) override;
+    void showEvent(QShowEvent *e) override;   // 顯示時依螢幕解析度重新產生 logo
 
 private:
+    void updateLogo();
     QWidget *m_card;          // 真正有圓角、有底色的那一塊
     QLabel *m_logo;
     QLabel *m_name;

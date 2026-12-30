@@ -16,6 +16,7 @@ set(SOURCES
     TaskItem.h TaskItem.cpp
     MiniTimer.h MiniTimer.cpp
     Style.h
+    I18n.h
     resources.qrc
 )
 # Windows：讓 .exe 檔本身也有 logo 圖示

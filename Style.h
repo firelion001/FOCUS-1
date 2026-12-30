@@ -96,12 +96,13 @@ QSpinBox[role="lcd"]:disabled { background:{control}; color:{label}; border-colo
 
 QDialog { background:{panel}; }
 QDialog QLabel { color:{text}; }
-QDialog QLineEdit, QDialog QSpinBox {
+QDialog QLineEdit, QDialog QSpinBox, QDialog QComboBox {
     background:{input}; color:{text};
     border:1px solid {controlBorder}; border-radius:4px; padding:4px 6px; min-height:24px; min-width:180px;
     selection-background-color:{accent}; selection-color:#FFFFFF;
 }
 QDialog QPushButton { max-width:16777215; min-width:72px; }
+QComboBox QAbstractItemView { background:{panel}; color:{text}; selection-background-color:{accent}; selection-color:#FFFFFF; border:1px solid {panelBorder}; }
 
 QCheckBox { spacing:10px; color:{text}; background:transparent; }
 QCheckBox:checked, QCheckBox:disabled { color:{textDone}; }
@@ -169,6 +170,7 @@ QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height:0; }
 }
 
 // 主題對應的 logo（放在 resources.qrc）
+// logo_light.png / logo_dark.png 是 1024×1024 高畫質版；_64 那張實際是 128×128，給小圖示用
 inline QString logoPath(int size) {
     const QString base = isDark() ? ":/icons/logo_dark" : ":/icons/logo_light";
     return size <= 64 ? base + "_64.png" : base + ".png";

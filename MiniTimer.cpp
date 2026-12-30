@@ -4,6 +4,8 @@
 #include <QHBoxLayout>
 #include <QMouseEvent>
 #include <QPixmap>
+#include <QWindow>
+#include <QScreen>
 
 MiniTimer::MiniTimer(QWidget *parent) : QWidget(parent) {
     // 無邊框 + 永遠置頂 + 不在工作列多一個圖示
@@ -22,11 +24,18 @@ MiniTimer::MiniTimer(QWidget *parent) : QWidget(parent) {
     m_logo = new QLabel;
     m_logo->setFixedSize(22, 22);
 
+    // 透明視窗上用「次像素反鋸齒」會出現藍紅色毛邊、看起來很糊，所以改用一般灰階反鋸齒
+    auto crisp = [](QFont f) {
+        f.setStyleStrategy(QFont::StyleStrategy(QFont::PreferAntialias | QFont::NoSubpixelAntialias));
+        f.setHintingPreference(QFont::PreferFullHinting);
+        return f;
+    };
+
     m_name = new QLabel;
-    m_name->setFont(Style::monoFont(9));
+    m_name->setFont(crisp(Style::monoFont(10)));
 
     m_time = new QLabel("00:00");
-    m_time->setFont(Style::monoFont(16, true));
+    m_time->setFont(crisp(Style::monoFont(16, true)));
 
     auto row = new QHBoxLayout(m_card);
     row->setContentsMargins(10, 8, 12, 8);
@@ -63,9 +72,27 @@ void MiniTimer::setRemaining(int seconds) {
 }
 
 void MiniTimer::applyTheme() {
-    m_logo->setPixmap(QPixmap(Style::logoPath(64))
-                          .scaled(22, 22, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    updateLogo();
     setRemaining(m_remaining);   // 用新主題重新上色
+}
+
+// 依螢幕縮放比例產生清楚的 logo
+// 例如 Retina / 150% 縮放的螢幕，22 px 實際需要 33～44 個像素，不然會被放大而變糊
+void MiniTimer::updateLogo() {
+    const qreal dpr = devicePixelRatioF();
+    QPixmap pm = QPixmap(Style::logoPath(1024))    // 用 1024 px 的高畫質原圖來縮，細節最完整
+                     .scaled(QSize(22, 22) * dpr, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    pm.setDevicePixelRatio(dpr);
+    m_logo->setPixmap(pm);
+}
+
+void MiniTimer::showEvent(QShowEvent *e) {
+    QWidget::showEvent(e);
+    updateLogo();
+    // 拖到另一個解析度不同的螢幕時也重新產生
+    if (windowHandle())
+        connect(windowHandle(), &QWindow::screenChanged, this, &MiniTimer::updateLogo,
+                Qt::UniqueConnection);
 }
 
 // ---- 拖曳：記住按下時滑鼠跟視窗左上角的距離 ----

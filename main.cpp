@@ -3,6 +3,9 @@
 #include "MainWindow.h"
 
 int main(int argc, char *argv[]) {
+    // 高解析度螢幕：照實際縮放比例（例如 125%、150%）繪製，不四捨五入，畫面才不會糊
+    QGuiApplication::setHighDpiScaleFactorRoundingPolicy(
+        Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
     QApplication app(argc, argv);
     app.setOrganizationName("Group4");          // QSettings 用來記住主題設定
     app.setApplicationName("FOCUS-1");
