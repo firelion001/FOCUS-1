@@ -8,6 +8,9 @@
 #include <QVBoxLayout>
 #include <QSignalBlocker>
 #include <QStyle>
+#include <QPushButton>
+#include <QMenu>
+#include <QContextMenuEvent>
 
 static constexpr int MinMinutes = 1;
 static constexpr int MaxMinutes = 180;
@@ -21,17 +24,31 @@ TaskItem::TaskItem(const QString &name, int minutes, QWidget *parent)
     m_check = new QCheckBox(name.toUpper());
     m_check->setFont(Style::monoFont(12));
     m_check->setCursor(Qt::PointingHandCursor);
-    m_check->setToolTip("勾選表示完成");
-    // 按框框 → 先不要自己打勾，交給主視窗判斷要不要記錄時間，再由 markDone() 打勾
-    connect(m_check, &QCheckBox::clicked, this, [this] {
-        m_check->setChecked(false);
-        emit doneRequested(this);
+    m_check->setToolTip("勾選表示完成，再按一次可取消");
+    // 按框框時，checked 是「按下後」的新狀態
+    connect(m_check, &QCheckBox::clicked, this, [this](bool checked) {
+        if (checked) {
+            // 原本未完成 → 先不要自己打勾，交給主視窗判斷要不要記錄時間，再由 markDone() 打勾
+            m_check->setChecked(false);
+            emit doneRequested(this);
+        } else {
+            // 原本已完成 → 誤按了，要取消完成
+            m_check->setChecked(true);
+            emit reopenRequested(this);
+        }
     });
 
     m_dot = new QLabel;
     m_dot->setFixedSize(8, 8);
     m_dot->setStyleSheet("background:#E8572A; border-radius:4px;");
     m_dot->setVisible(false);
+
+    // 刪除按鈕：右上角的小 ✕
+    m_deleteBtn = new QPushButton("✕");
+    m_deleteBtn->setObjectName("DeleteBtn");
+    m_deleteBtn->setToolTip("刪除任務");
+    m_deleteBtn->setCursor(Qt::PointingHandCursor);
+    connect(m_deleteBtn, &QPushButton::clicked, this, [this] { emit deleteRequested(this); });
 
     // ---- 滑桿 ----
     m_slider = new QSlider(Qt::Horizontal);
@@ -75,6 +92,8 @@ TaskItem::TaskItem(const QString &name, int minutes, QWidget *parent)
     top->addWidget(m_check);
     top->addStretch();
     top->addWidget(m_dot);
+    top->addSpacing(6);
+    top->addWidget(m_deleteBtn);
 
     auto bottom = new QHBoxLayout;
     bottom->setSpacing(14);
@@ -104,7 +123,6 @@ void TaskItem::markDone(int actualSeconds) {
     QFont f = m_check->font();
     f.setStrikeOut(true);
     m_check->setFont(f);
-    m_check->setEnabled(false);          // 完成後不能再取消勾選
     m_slider->setEnabled(false);
     m_spin->setEnabled(false);
 
@@ -119,6 +137,28 @@ void TaskItem::markDone(int actualSeconds) {
     }
     m_result->setVisible(true);
     setActive(false);
+}
+
+void TaskItem::reopen() {
+    m_check->setChecked(false);
+    QFont f = m_check->font();
+    f.setStrikeOut(false);
+    m_check->setFont(f);
+    m_slider->setEnabled(true);
+    m_spin->setEnabled(true);
+    m_result->clear();
+    m_result->setVisible(false);
+}
+
+void TaskItem::contextMenuEvent(QContextMenuEvent *e) {
+    QMenu menu(this);
+    if (isDone())
+        menu.addAction("取消完成", this, [this] { emit reopenRequested(this); });
+    else
+        menu.addAction("標記完成", this, [this] { emit doneRequested(this); });
+    menu.addSeparator();
+    menu.addAction("刪除任務", this, [this] { emit deleteRequested(this); });
+    menu.exec(e->globalPos());
 }
 
 void TaskItem::mousePressEvent(QMouseEvent *e) {

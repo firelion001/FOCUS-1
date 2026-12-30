@@ -21,6 +21,8 @@ private:
     void finishCurrent();
     void completeTask(TaskItem *t);
     void selectNextUndone();
+    void reopenTask(TaskItem *t);
+    void deleteTask(TaskItem *t);
     void addTask();
     void toggleMini();
     void updateButtons();

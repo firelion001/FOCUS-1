@@ -18,6 +18,7 @@
 #include <QScreen>
 #include <QDebug>
 #include <QSettings>
+#include <QMessageBox>
 #include <QPixmap>
 #include <QStyleHints>
 #include <QGuiApplication>
@@ -164,6 +165,8 @@ TaskItem *MainWindow::createTask(const QString &name, int minutes) {
 
     connect(t, &TaskItem::selected, this, &MainWindow::selectTask);
     connect(t, &TaskItem::doneRequested, this, &MainWindow::completeTask);
+    connect(t, &TaskItem::reopenRequested, this, &MainWindow::reopenTask);
+    connect(t, &TaskItem::deleteRequested, this, &MainWindow::deleteTask);
     connect(t, &TaskItem::minutesChanged, this, [this, t](int m) {
         if (t != m_current) return;
         m_timer->setTarget(m * 60);     // 正在計時的那項改時間 → 立刻生效
@@ -220,6 +223,39 @@ void MainWindow::completeTask(TaskItem *t) {
         m_current = nullptr;
         selectNextUndone();
     }
+}
+
+// 誤按完成 → 取消完成，回到未完成狀態
+void MainWindow::reopenTask(TaskItem *t) {
+    t->reopen();
+    // TODO：接上 SQLite 後，這裡要把剛剛寫入的那筆時間紀錄刪掉
+    if (!m_current) selectTask(t);       // 目前沒有在做的任務 → 直接選它
+}
+
+// 刪除任務（會先跳出確認視窗）
+void MainWindow::deleteTask(TaskItem *t) {
+    const bool running = (t == m_current && m_timer->state() != CountdownTimer::Idle);
+    QMessageBox box(this);
+    box.setWindowTitle("刪除任務");
+    box.setIcon(QMessageBox::Question);
+    box.setText(QString("確定要刪除「%1」嗎？").arg(t->name()));
+    if (running) box.setInformativeText("這個任務正在計時，刪除後計時會停止，時間不會被記錄。");
+    auto yes = box.addButton("刪除", QMessageBox::DestructiveRole);
+    box.addButton("取消", QMessageBox::RejectRole);
+    yes->setObjectName("Done");          // 套用橘色按鈕樣式
+    box.setStyleSheet(Style::sheet() + "QMessageBox QPushButton { max-width:16777215; min-width:72px; }");
+    box.exec();
+    if (box.clickedButton() != yes) return;
+
+    const bool wasCurrent = (t == m_current);
+    if (wasCurrent) {
+        m_timer->reset();
+        m_current = nullptr;
+    }
+    m_taskLayout->removeWidget(t);
+    t->deleteLater();
+    if (wasCurrent) selectNextUndone();
+    else updateButtons();
 }
 
 // 自動跳到下一個還沒完成的任務

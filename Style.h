@@ -134,6 +134,17 @@ QPushButton#NewTask, QPushButton#MiniBtn, QPushButton#ThemeBtn {
 }
 QPushButton#NewTask:hover, QPushButton#MiniBtn:hover, QPushButton#ThemeBtn:hover { color:{accent}; }
 
+QPushButton#DeleteBtn {
+    background:transparent; border:none; color:{label}; font-size:12px;
+    min-width:20px; max-width:20px; min-height:20px; max-height:20px; border-radius:10px;
+}
+QPushButton#DeleteBtn:hover { color:#FFFFFF; background:{accent}; }
+
+QMenu { background:{panel}; color:{text}; border:1px solid {panelBorder}; padding:4px; }
+QMenu::item { padding:6px 20px; border-radius:4px; }
+QMenu::item:selected { background:{accent}; color:#FFFFFF; }
+QMenu::separator { height:1px; background:{panelBorder}; margin:4px 8px; }
+
 QWidget#TaskItem { background:transparent; }
 QWidget#TaskItem[active="true"] { background:rgba(232, 87, 42, 0.12); border-radius:8px; }
 QScrollArea, QScrollArea > QWidget > QWidget { background:transparent; border:none; }
