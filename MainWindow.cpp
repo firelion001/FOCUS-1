@@ -8,6 +8,7 @@
 #include "History.h"
 #include "HistoryDialog.h"
 #include "Estimator.h"
+#include "Kit.h"
 #include <QPushButton>
 #include <QLabel>
 #include <QHBoxLayout>
@@ -33,6 +34,8 @@
 #include <QStandardItemModel>
 #include <QAbstractItemView>
 #include <QSignalBlocker>
+#include <QProcess>
+#include <QStandardItem>
 #include <memory>
 #include <cmath>
 #ifdef Q_OS_WIN
@@ -273,126 +276,12 @@ void MainWindow::reopenTask(TaskItem *t) {
     if (!m_current) selectTask(t);       // 目前沒有在做的任務 → 直接選它
 }
 
-// 垃圾桶小圖示：淺橘色圓底＋橘色線條，依螢幕縮放比例畫，才不會糊
-static QPixmap trashIcon(qreal dpr) {
-    const Style::Theme &t = Style::current();
-    QPixmap pm(QSize(36, 36) * dpr);
-    pm.setDevicePixelRatio(dpr);
-    pm.fill(Qt::transparent);
-    QPainter p(&pm);
-    p.setRenderHint(QPainter::Antialiasing);
-    p.setPen(Qt::NoPen);
-    p.setBrush(t.overBg);
-    p.drawEllipse(QRectF(0, 0, 36, 36));
-    p.setPen(QPen(t.accent, 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-    p.setBrush(Qt::NoBrush);
-    p.drawLine(QPointF(11, 12.5), QPointF(25, 12.5));                       // 蓋子
-    const QPointF handle[] = {{15.5, 12.5}, {15.5, 10}, {20.5, 10}, {20.5, 12.5}};
-    p.drawPolyline(handle, 4);                                               // 提把
-    p.drawRoundedRect(QRectF(12.8, 14.5, 10.4, 11.5), 1.5, 1.5);            // 桶身
-    p.drawLine(QPointF(16.3, 17.5), QPointF(16.3, 23));
-    p.drawLine(QPointF(19.7, 17.5), QPointF(19.7, 23));
-    return pm;
-}
-
-// 自訂的刪除確認視窗（取代系統的 QMessageBox，風格跟 app 一致）
-static bool confirmDelete(QWidget *parent, const QString &name, bool running) {
-    const Style::Theme &t = Style::current();
-    QDialog dlg(parent);
-    dlg.setWindowFlags(Qt::Dialog | Qt::FramelessWindowHint);   // 不要系統標題列
-    dlg.setAttribute(Qt::WA_TranslucentBackground);              // 四角透明，只畫圓角卡片
-    dlg.setFixedWidth(340);
-
-    auto card = new QFrame;
-    card->setObjectName("ConfirmCard");
-    auto outer = new QVBoxLayout(&dlg);
-    outer->setContentsMargins(0, 0, 0, 0);
-    outer->addWidget(card);
-
-    // ---- 圖示＋標題 ----
-    auto icon = new QLabel;
-    icon->setFixedSize(36, 36);
-    icon->setPixmap(trashIcon(parent ? parent->devicePixelRatioF() : 1.0));
-    auto title = new QLabel(TR("deleteTask"));
-    title->setFont(Style::monoFont(12, true));
-    auto head = new QHBoxLayout;
-    head->setSpacing(12);
-    head->addWidget(icon);
-    head->addWidget(title);
-    head->addStretch();
-
-    // ---- 任務名稱＋說明 ----
-    auto nameLabel = new QLabel(TR("quoteName").arg(name));
-    nameLabel->setFont(Style::monoFont(11));
-    nameLabel->setWordWrap(true);
-    auto note = new QLabel(running ? TR("delRunning") : TR("delNote"));
-    note->setObjectName("ConfirmNote");
-    note->setFont(Style::monoFont(9));
-    note->setWordWrap(true);
-
-    auto line = new QFrame;
-    line->setObjectName("ConfirmLine");
-    line->setFixedHeight(1);
-
-    // ---- 按鈕：取消（外框）、刪除（橘色）----
-    auto cancelBtn = new QPushButton(TR("cancel"));
-    cancelBtn->setObjectName("ConfirmCancel");
-    auto deleteBtn = new QPushButton(TR("delete"));
-    deleteBtn->setObjectName("ConfirmDelete");
-    for (auto b : {cancelBtn, deleteBtn}) {
-        b->setFont(Style::monoFont(10));
-        b->setCursor(Qt::PointingHandCursor);
-    }
-    cancelBtn->setDefault(true);           // 按 Enter = 取消，比較不會誤刪；Esc 也是取消
-    QObject::connect(cancelBtn, &QPushButton::clicked, &dlg, &QDialog::reject);
-    QObject::connect(deleteBtn, &QPushButton::clicked, &dlg, &QDialog::accept);
-    auto btnRow = new QHBoxLayout;
-    btnRow->setSpacing(8);
-    btnRow->addStretch();
-    btnRow->addWidget(cancelBtn);
-    btnRow->addWidget(deleteBtn);
-
-    auto v = new QVBoxLayout(card);
-    v->setContentsMargins(20, 20, 20, 16);
-    v->setSpacing(0);
-    v->addLayout(head);
-    v->addSpacing(14);
-    v->addWidget(nameLabel);
-    v->addSpacing(4);
-    v->addWidget(note);
-    v->addSpacing(16);
-    v->addWidget(line);
-    v->addSpacing(14);
-    v->addLayout(btnRow);
-
-    QString css = R"(
-QDialog { background:transparent; }
-QFrame#ConfirmCard { background:{panel}; border:1px solid {panelBorder}; border-radius:14px; }
-QLabel { color:{text}; background:transparent; border:none; }
-QLabel#ConfirmNote { color:{label}; }
-QFrame#ConfirmLine { background:{panelBorder}; border:none; }
-QPushButton#ConfirmCancel, QPushButton#ConfirmDelete {
-    min-width:64px; max-width:16777215; min-height:30px; max-height:30px;
-    padding:0 16px; border-radius:6px;
-}
-QPushButton#ConfirmCancel { background:transparent; color:{text}; border:1px solid {controlBorder}; }
-QPushButton#ConfirmCancel:hover { background:{controlHover}; }
-QPushButton#ConfirmDelete { background:{accent}; color:#FFFFFF; border:none; }
-QPushButton#ConfirmDelete:hover { background:#F06A3F; }
-)";
-    css.replace("{panel}", t.panel.name()).replace("{panelBorder}", t.panelBorder.name())
-       .replace("{text}", t.text.name()).replace("{label}", t.label.name())
-       .replace("{controlBorder}", t.controlBorder.name())
-       .replace("{controlHover}", t.controlHover.name()).replace("{accent}", t.accent.name());
-    dlg.setStyleSheet(css);
-
-    return dlg.exec() == QDialog::Accepted;
-}
-
 // 刪除任務（會先跳出確認視窗）
 void MainWindow::deleteTask(TaskItem *t) {
     const bool running = (t == m_current && m_timer->state() != CountdownTimer::Idle);
-    if (!confirmDelete(this, t->displayName(), running)) return;
+    if (!Kit::confirm(this, TR("deleteTask"), TR("quoteName").arg(t->displayName()),
+                      running ? TR("delRunning") : TR("delNote"), TR("delete")))
+        return;
 
     const bool wasCurrent = (t == m_current);
     if (wasCurrent) {
@@ -424,9 +313,18 @@ void MainWindow::showNoTask() {
 void MainWindow::addTask() {
     // 新增任務視窗：任務 → 這次要做 → 我預估 → 難度 → 看建議，自己決定用哪個時間
     QDialog dlg(this);
-    dlg.setWindowTitle(TR("addTitle"));
-    dlg.setStyleSheet(Style::sheet());
-    dlg.setMinimumWidth(480);
+    Kit::Shell sh = Kit::makeShell(dlg, Kit::Glyph::Plus, 420);
+    sh.title->setText(TR("addTitle"));
+    QVBoxLayout *body = sh.body;
+
+    // 欄位標題放在欄位上面（中英文長度不同也不會跑版）
+    auto addField = [body](const char *key, QWidget *w, QLayout *l = nullptr) {
+        body->addWidget(Kit::label(TR(key), "Field", 9));
+        body->addSpacing(5);
+        if (w) body->addWidget(w);
+        if (l) body->addLayout(l);
+        body->addSpacing(14);
+    };
 
     // ---- 任務名稱 + 自動完成（做過的任務，最近的在前）----
     auto nameEdit = new QLineEdit;
@@ -444,70 +342,123 @@ void MainWindow::addTask() {
     completer->setFilterMode(Qt::MatchContains);          // 打中間的字也找得到
     completer->setMaxVisibleItems(6);
     nameEdit->setCompleter(completer);
-    completer->popup()->setObjectName("CompleterPopup");  // 彈出選單不會繼承對話框樣式，要自己套
-    completer->popup()->setStyleSheet(Style::sheet());
+    completer->popup()->setObjectName("CompleterPopup");  // 彈出選單是獨立視窗，樣式要自己套
+    completer->popup()->setStyleSheet(Kit::sheet());
+    completer->popup()->setFont(Kit::font(10));
+    addField("taskField", nameEdit);
 
     // ---- 這次要做的部分 ----
     auto detailEdit = new QLineEdit;
     detailEdit->setPlaceholderText(TR("detailPh"));
+    addField("detailField", detailEdit);
 
-    // ---- 我預估 ----
+    // ---- 我預估：黑底數字框（可以打字）＋ 快速按鈕 ----
     auto mySpin = new QSpinBox;
+    mySpin->setObjectName("Lcd");
     mySpin->setRange(1, 180);
     mySpin->setValue(25);
-    mySpin->setSuffix(TR("minSuffix"));
+    mySpin->setButtonSymbols(QAbstractSpinBox::NoButtons);
+    mySpin->setAlignment(Qt::AlignCenter);
+    mySpin->setFont(Kit::font(12, true));
+    auto estRow = new QHBoxLayout;
+    estRow->setSpacing(6);
+    estRow->addWidget(mySpin);
+    estRow->addWidget(Kit::label(TR("minWord"), "Note", 10));
+    estRow->addStretch();
+    QList<QPushButton *> chips;
+    for (int m : {15, 25, 45, 60}) {
+        auto chip = Kit::button(QString::number(m), "Chip", 9);
+        chip->setCheckable(true);
+        chip->setProperty("minutes", m);
+        estRow->addWidget(chip);
+        chips << chip;
+    }
+    // 數字框等於哪個快速值，就把那顆標成橘色
+    auto updateChips = [chips, mySpin] {
+        for (auto c : chips) c->setChecked(c->property("minutes").toInt() == mySpin->value());
+    };
+    for (auto c : chips)
+        connect(c, &QPushButton::clicked, &dlg, [c, mySpin, updateChips] {
+            mySpin->setValue(c->property("minutes").toInt());
+            updateChips();
+        });
+    connect(mySpin, &QSpinBox::valueChanged, &dlg, updateChips);
+    updateChips();
+    addField("myEstField", nullptr, estRow);
 
-    // ---- 難度：三個按鈕，一次只能選一個 ----
+    // ---- 難度：三段式按鈕 ----
     auto diffGroup = new QButtonGroup(&dlg);
     auto diffRow = new QHBoxLayout;
     diffRow->setSpacing(0);
     const char *diffKeys[] = {"diffEasy", "diffNormal", "diffHard"};
     for (int d = 1; d <= 3; ++d) {
-        auto b = new QPushButton(TR(diffKeys[d - 1]));
-        b->setObjectName("Segment");
+        auto b = Kit::button(TR(diffKeys[d - 1]), "Seg");
         b->setCheckable(true);
-        b->setCursor(Qt::PointingHandCursor);
         b->setProperty("pos", d == 1 ? "first" : d == 3 ? "last" : "mid");
         diffGroup->addButton(b, d);                       // id = 難度
-        diffRow->addWidget(b);
+        diffRow->addWidget(b, 1);
     }
     diffGroup->button(2)->setChecked(true);               // 預設普通
-    diffRow->addStretch();
+    addField("diffField", nullptr, diffRow);
 
-    // ---- 建議區塊：建議時間 + 計算過程 + 兩個選擇 ----
+    // ---- 智慧建議區塊 ----
     auto box = new QFrame;
     box->setObjectName("SuggestBox");
-    auto title = new QLabel;
-    title->setObjectName("SuggestTitle");
-    auto detailLines = new QLabel;
-    detailLines->setProperty("role", "caption");
+    auto boxLayout = new QVBoxLayout(box);
+    boxLayout->setContentsMargins(14, 12, 14, 14);
+    boxLayout->setSpacing(0);
+
+    auto howBtn = Kit::button(QString(), "Link", 9);
+    auto boxHead = new QHBoxLayout;
+    boxHead->addWidget(Kit::label(TR("smartSuggest"), "Note", 9));
+    boxHead->addStretch();
+    boxHead->addWidget(howBtn);
+
+    auto bigNumber = Kit::label(QString(), "BigNumber", 18, true);
+    auto rangeLabel = Kit::label(QString(), "Note", 10);
+    auto numRow = new QHBoxLayout;
+    numRow->setSpacing(6);
+    numRow->addWidget(bigNumber, 0, Qt::AlignBottom);
+    numRow->addWidget(rangeLabel, 0, Qt::AlignBottom);
+    numRow->addStretch();
+
+    // 計算過程：預設收起來，按「怎麼算的」才展開
+    auto detailLines = Kit::label(QString(), "Note", 9);
     detailLines->setWordWrap(true);
+    detailLines->setVisible(false);
 
-    auto useBtn = new QPushButton;                        // 使用建議
-    auto keepBtn = new QPushButton;                       // 維持自己的
-    for (auto b : {useBtn, keepBtn}) {
-        b->setObjectName("Choice");
-        b->setCheckable(true);
-        b->setCursor(Qt::PointingHandCursor);
-    }
-    auto choiceGroup = new QButtonGroup(&dlg);
-    choiceGroup->addButton(useBtn, 1);
-    choiceGroup->addButton(keepBtn, 0);
-    useBtn->setChecked(true);                             // 預設使用建議
-
+    auto useCard = new Kit::ChoiceCard;
+    auto keepCard = new Kit::ChoiceCard;
+    useCard->setCaption(TR("useSuggestShort"));
+    keepCard->setCaption(TR("keepMineShort"));
+    auto choice = std::make_shared<int>(1);               // 1 = 使用建議、0 = 維持自己的
+    useCard->setSelected(true);
+    keepCard->setSelected(false);
+    useCard->onClick  = [=] { *choice = 1; useCard->setSelected(true);  keepCard->setSelected(false); };
+    keepCard->onClick = [=] { *choice = 0; useCard->setSelected(false); keepCard->setSelected(true); };
     auto choiceRow = new QHBoxLayout;
     choiceRow->setSpacing(8);
-    choiceRow->addWidget(useBtn);
-    choiceRow->addWidget(keepBtn);
-    choiceRow->addStretch();
+    choiceRow->addWidget(useCard, 1);
+    choiceRow->addWidget(keepCard, 1);
 
-    auto boxLayout = new QVBoxLayout(box);
-    boxLayout->setContentsMargins(14, 12, 14, 12);
-    boxLayout->setSpacing(6);
-    boxLayout->addWidget(title);
+    boxLayout->addLayout(boxHead);
+    boxLayout->addSpacing(2);
+    boxLayout->addLayout(numRow);
+    boxLayout->addSpacing(8);
     boxLayout->addWidget(detailLines);
     boxLayout->addSpacing(4);
     boxLayout->addLayout(choiceRow);
+    body->addWidget(box);
+
+    auto updateHowText = [howBtn, detailLines] {
+        howBtn->setText(TR("howCalc") + (detailLines->isVisible() ? "  ▴" : "  ▾"));
+    };
+    connect(howBtn, &QPushButton::clicked, &dlg, [&dlg, detailLines, updateHowText] {
+        detailLines->setVisible(!detailLines->isVisible());
+        updateHowText();
+        dlg.adjustSize();                                 // 展開／收起後，視窗高度跟著變
+    });
+    updateHowText();
 
     // 目前的建議（按「新增」時要用）
     auto current = std::make_shared<Suggestion>();
@@ -519,11 +470,10 @@ void MainWindow::addTask() {
         *current = Estimator::suggest(nameEdit->text(), mySpin->value() * 60, d);
         const Suggestion &sg = *current;
 
-        QString t = TR("sugTitle").arg(toMin(sg.seconds));
-        if (sg.hasRange) t += TR("sugRange").arg(toMin(sg.low)).arg(toMin(sg.high));
-        title->setText(t);
+        bigNumber->setText(TR("minUnit").arg(toMin(sg.seconds)));
+        rangeLabel->setText(sg.hasRange ? TR("rangeShort").arg(toMin(sg.low)).arg(toMin(sg.high))
+                                        : QString());
 
-        // 計算過程，一行一行列出來，讓使用者知道數字怎麼來的
         QStringList lines;
         lines << TR("lineUser").arg(mySpin->value())
                                .arg(TR(diffKeys[d - 1]))
@@ -540,8 +490,8 @@ void MainWindow::addTask() {
         }
         detailLines->setText(lines.join("\n"));
 
-        useBtn->setText(TR("useSuggest").arg(toMin(sg.seconds)));
-        keepBtn->setText(TR("keepMine").arg(mySpin->value()));
+        useCard->setValue(TR("minUnit").arg(toMin(sg.seconds)));
+        keepCard->setValue(TR("minUnit").arg(mySpin->value()));
     };
     connect(nameEdit, &QLineEdit::textChanged, &dlg, recompute);
     connect(mySpin, &QSpinBox::valueChanged, &dlg, recompute);
@@ -550,31 +500,29 @@ void MainWindow::addTask() {
             [detailEdit] { detailEdit->setFocus(); });    // 選了任務 → 跳到「這次要做」
     recompute();
 
-    // ---- 新增／取消 ----
-    auto buttons = new QDialogButtonBox;
-    auto okBtn = buttons->addButton(TR("add"), QDialogButtonBox::AcceptRole);
-    buttons->addButton(TR("cancel"), QDialogButtonBox::RejectRole);
-    okBtn->setObjectName("Done");
-    okBtn->setEnabled(false);
+    // ---- 取消／新增 ----
+    body->addSpacing(18);
+    body->addWidget(Kit::line());
+    body->addSpacing(14);
+    auto cancelBtn = Kit::button(TR("cancel"), "Ghost");
+    auto okBtn = Kit::button(TR("add"), "Primary");
+    okBtn->setDefault(true);
+    okBtn->setEnabled(false);                             // 還沒填任務名稱 → 不能按
     connect(nameEdit, &QLineEdit::textChanged, okBtn,
             [okBtn](const QString &t) { okBtn->setEnabled(!t.trimmed().isEmpty()); });
-    connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
-    connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+    connect(cancelBtn, &QPushButton::clicked, &dlg, &QDialog::reject);
+    connect(okBtn, &QPushButton::clicked, &dlg, &QDialog::accept);
+    auto btnRow = new QHBoxLayout;
+    btnRow->setSpacing(8);
+    btnRow->addStretch();
+    btnRow->addWidget(cancelBtn);
+    btnRow->addWidget(okBtn);
+    body->addLayout(btnRow);
 
-    auto form = new QFormLayout(&dlg);
-    form->setContentsMargins(20, 20, 20, 16);
-    form->setSpacing(12);
-    form->addRow(TR("taskName"), nameEdit);
-    form->addRow(TR("detail"), detailEdit);
-    form->addRow(TR("myEstimate"), mySpin);
-    form->addRow(TR("difficulty"), diffRow);
-    form->addRow(box);
-    form->addRow(buttons);
-
+    nameEdit->setFocus();
     if (dlg.exec() != QDialog::Accepted) return;
 
-    const bool useSuggestion = (choiceGroup->checkedId() == 1);
-    const int minutes = useSuggestion ? toMin(current->seconds) : mySpin->value();
+    const int minutes = (*choice == 1) ? toMin(current->seconds) : mySpin->value();
     TaskItem *t = createTask(nameEdit->text().trimmed(), minutes, detailEdit->text().trimmed(),
                              diffGroup->checkedId(), mySpin->value() * 60, current->seconds);
     if (!m_current) selectTask(t);      // 原本是「無任務」→ 直接選新任務
@@ -689,56 +637,160 @@ void MainWindow::retranslate() {
 }
 
 
-// 設定視窗（之後要加的設定也放這裡）
+// 設定視窗：一般（語言、介面大小）／外觀（深淺色）／資料（示範資料、清除紀錄）
 void MainWindow::openSettings() {
     QDialog dlg(this);
-    dlg.setStyleSheet(Style::sheet() + "QDialog QComboBox { min-width:200px; }");
+    Kit::Shell sh = Kit::makeShell(dlg, Kit::Glyph::Gear, 400);
+    QVBoxLayout *body = sh.body;
 
-    auto langLabel = new QLabel;
+    auto section = [body](QLabel *l) {
+        body->addWidget(l);
+        body->addSpacing(10);
+    };
+    auto row = [body](QLabel *l, QWidget *w) {
+        auto r = new QHBoxLayout;
+        r->addWidget(l);
+        r->addStretch();
+        r->addWidget(w);
+        body->addLayout(r);
+    };
+    auto divider = [body] {
+        body->addSpacing(16);
+        body->addWidget(Kit::line());
+        body->addSpacing(16);
+    };
+
+    // ======== 一般 ========
+    auto generalSec = Kit::label(QString(), "Section", 9, true);
+    section(generalSec);
+
+    auto langLabel = Kit::label(QString(), nullptr, 11);
     auto langBox = new QComboBox;
-    // 第一個選項「跟隨系統」後面加上目前偵測到的語言，例如「跟隨系統（English）」
-    langBox->addItem(QString());
+    langBox->setFixedWidth(200);
+    langBox->addItem(QString());                          // 跟隨系統（文字在 refresh 裡設定）
     langBox->addItem(I18n::nativeName(I18n::Zh));
     langBox->addItem(I18n::nativeName(I18n::En));
     langBox->addItem(I18n::nativeName(I18n::Id));
     langBox->setCurrentIndex(m_langMode);
+    row(langLabel, langBox);
+    body->addSpacing(10);
 
-    // 外觀：跟隨系統／淺色／深色
-    auto themeLabel = new QLabel;
-    auto themeBox = new QComboBox;
-    themeBox->addItems({QString(), QString(), QString()});   // 文字在 refresh() 裡依語言設定
-    themeBox->setCurrentIndex(m_themeMode);
+    // 介面大小：在 Windows 的縮放之外再放大（例如 5K 螢幕設 100% 時字太小）
+    auto sizeLabel = Kit::label(QString(), nullptr, 11);
+    auto sizeBox = new QComboBox;
+    sizeBox->setFixedWidth(200);
+    sizeBox->addItems({QString(), "125%", "150%", "200%"});
+    const int savedScale = QSettings().value("uiScale", 0).toInt();
+    sizeBox->setCurrentIndex(qBound(0, savedScale, 3));
+    row(sizeLabel, sizeBox);
 
-    // 示範資料：本學期各科的範例紀錄
-    auto demoLabel = new QLabel;
-    auto demoCheck = new QCheckBox;
-    demoCheck->setChecked(History::hasSampleData());
-    auto demoNote = new QLabel;
-    demoNote->setProperty("role", "caption");
-    demoNote->setWordWrap(true);
-    connect(demoCheck, &QCheckBox::toggled, &dlg, [](bool on) {
-        if (on) History::loadSampleData();
-        else    History::clearSampleData();   // 只刪示範資料，自己的紀錄不受影響
+    auto restartNote = Kit::label(QString(), "Note", 9);
+    auto restartBtn = Kit::button(QString(), "Link", 9);
+    auto restartRow = new QWidget;
+    auto rr = new QHBoxLayout(restartRow);
+    rr->setContentsMargins(0, 6, 0, 0);
+    rr->addWidget(restartNote);
+    rr->addStretch();
+    rr->addWidget(restartBtn);
+    restartRow->setVisible(false);                        // 改了大小才出現
+    body->addWidget(restartRow);
+    connect(sizeBox, &QComboBox::currentIndexChanged, &dlg, [&dlg, restartRow, savedScale](int i) {
+        QSettings().setValue("uiScale", i);
+        restartRow->setVisible(i != savedScale);          // 改回原本的就不用重開
+        dlg.adjustSize();
+    });
+    connect(restartBtn, &QPushButton::clicked, &dlg, [] {
+        // 重新開啟程式，新的介面大小在啟動時套用
+        QProcess::startDetached(QCoreApplication::applicationFilePath(), {});
+        qApp->quit();
     });
 
-    auto closeBtn = new QPushButton;
-    closeBtn->setObjectName("Done");
-    connect(closeBtn, &QPushButton::clicked, &dlg, &QDialog::accept);
+    divider();
 
-    // 設定視窗自己的文字，換語言時也要立刻更新
+    // ======== 外觀 ========
+    auto appearanceSec = Kit::label(QString(), "Section", 9, true);
+    section(appearanceSec);
+    auto themeGroup = new QButtonGroup(&dlg);
+    auto themeRow = new QHBoxLayout;
+    themeRow->setSpacing(0);
+    QList<QPushButton *> themeBtns;
+    for (int i = 0; i < 3; ++i) {
+        auto b = Kit::button(QString(), "Seg");
+        b->setCheckable(true);
+        b->setProperty("pos", i == 0 ? "first" : i == 2 ? "last" : "mid");
+        themeGroup->addButton(b, i);                      // id = 0 系統、1 淺色、2 深色
+        themeRow->addWidget(b, 1);
+        themeBtns << b;
+    }
+    themeGroup->button(m_themeMode)->setChecked(true);
+    body->addLayout(themeRow);
+
+    divider();
+
+    // ======== 資料 ========
+    auto dataSec = Kit::label(QString(), "Section", 9, true);
+    section(dataSec);
+    auto demoLabel = Kit::label(QString(), nullptr, 11);
+    auto demoToggle = new Kit::Toggle;
+    demoToggle->setChecked(History::hasSampleData());
+    row(demoLabel, demoToggle);
+    body->addSpacing(4);
+    auto demoNote = Kit::label(QString(), "Note", 9);
+    demoNote->setWordWrap(true);
+    body->addWidget(demoNote);
+    connect(demoToggle, &QAbstractButton::toggled, &dlg, [](bool on) {
+        if (on) History::loadSampleData();
+        else    History::clearSampleData();               // 只刪示範資料，自己的紀錄不受影響
+    });
+    body->addSpacing(12);
+
+    auto clearLabel = Kit::label(QString(), nullptr, 11);
+    auto clearBtn = Kit::button(QString(), "Danger", 9);
+    row(clearLabel, clearBtn);
+    connect(clearBtn, &QPushButton::clicked, &dlg, [&dlg, demoToggle] {
+        if (!Kit::confirm(&dlg, TR("clearAll"), QString(), TR("clearNote"), TR("clear"))) return;
+        History::clearAll();
+        QSignalBlocker block(demoToggle);                 // 只改開關的樣子，不要再觸發載入/刪除
+        demoToggle->setChecked(false);
+        demoToggle->update();
+    });
+
+    // ======== 底部：版本＋完成 ========
+    body->addSpacing(18);
+    body->addWidget(Kit::line());
+    body->addSpacing(14);
+    auto footer = Kit::label(QString(), "Footer", 9);
+    auto doneBtn = Kit::button(QString(), "Primary");
+    doneBtn->setDefault(true);
+    connect(doneBtn, &QPushButton::clicked, &dlg, &QDialog::accept);
+    auto bottom = new QHBoxLayout;
+    bottom->addWidget(footer);
+    bottom->addStretch();
+    bottom->addWidget(doneBtn);
+    body->addLayout(bottom);
+
+    // 所有會隨語言改變的文字，換語言時立刻更新
     auto refresh = [&] {
-        dlg.setWindowTitle(TR("settingsTitle"));
-        langLabel->setText(TR("language"));
+        sh.title->setText(TR("settingsTitle"));
+        generalSec->setText(TR("general"));
+        langLabel->setText(TR("languageField"));
         langBox->setItemText(0, QString("%1（%2）").arg(TR("langSystem"),
                                                     I18n::nativeName(I18n::systemLang())));
-        themeLabel->setText(TR("appearance"));
-        themeBox->setItemText(0, QString("◐ ") + TR("menuSystem"));
-        themeBox->setItemText(1, QString("☀ ") + TR("menuLight"));
-        themeBox->setItemText(2, QString("☾ ") + TR("menuDark"));
-        demoLabel->setText(TR("demoData"));
-        demoCheck->setText(TR("demoCheck"));
-        demoNote->setText(TR("demoNote"));
-        closeBtn->setText(TR("close"));
+        sizeLabel->setText(TR("uiSize"));
+        sizeBox->setItemText(0, TR("sizeStandard"));
+        restartNote->setText(TR("restartNote"));
+        restartBtn->setText(TR("restartNow"));
+        appearanceSec->setText(TR("appearanceSec"));
+        themeBtns[0]->setText(TR("themeSystemShort"));
+        themeBtns[1]->setText(TR("menuLight"));
+        themeBtns[2]->setText(TR("menuDark"));
+        dataSec->setText(TR("dataSec"));
+        demoLabel->setText(TR("demoField"));
+        demoNote->setText(TR("demoNoteShort"));
+        clearLabel->setText(TR("clearAll"));
+        clearBtn->setText(TR("clearBtn"));
+        footer->setText(TR("version"));
+        doneBtn->setText(TR("done"));
     };
     refresh();
 
@@ -747,23 +799,13 @@ void MainWindow::openSettings() {
         setLanguageMode(i);
         refresh();
     });
-    connect(themeBox, &QComboBox::currentIndexChanged, &dlg, [&](int i) {
+    connect(themeGroup, &QButtonGroup::idClicked, &dlg, [&](int i) {
         setThemeMode(i);
-        // 設定視窗本身也要換成新的顏色
-        dlg.setStyleSheet(Style::sheet() + "QDialog QComboBox { min-width:200px; }");
+        // 設定視窗本身也換成新的顏色與圖示
+        dlg.setStyleSheet(Kit::sheet());
+        sh.icon->setPixmap(Kit::circleIcon(Kit::Glyph::Gear));
+        demoToggle->update();
     });
-
-    auto form = new QFormLayout(&dlg);
-    form->setContentsMargins(24, 24, 24, 20);
-    form->setSpacing(14);
-    form->addRow(langLabel, langBox);
-    form->addRow(themeLabel, themeBox);
-    form->addRow(demoLabel, demoCheck);
-    form->addRow(QString(), demoNote);
-    auto btnRow = new QHBoxLayout;
-    btnRow->addStretch();
-    btnRow->addWidget(closeBtn);
-    form->addRow(btnRow);
 
     dlg.exec();
 }

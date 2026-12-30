@@ -2,7 +2,7 @@ QT       += core gui widgets sql
 CONFIG   += c++17
 
 SOURCES += main.cpp MainWindow.cpp CountdownTimer.cpp RingWidget.cpp TaskItem.cpp MiniTimer.cpp History.cpp SampleData.cpp HistoryDialog.cpp Estimator.cpp
-HEADERS += MainWindow.h CountdownTimer.h RingWidget.h TaskItem.h MiniTimer.h Style.h I18n.h History.h HistoryDialog.h Estimator.h
+HEADERS += MainWindow.h CountdownTimer.h RingWidget.h TaskItem.h MiniTimer.h Style.h I18n.h History.h HistoryDialog.h Estimator.h Kit.h
 RESOURCES += resources.qrc
 RC_ICONS = icons/app.ico      # Windows：.exe 圖示
 win32: LIBS += -ldwmapi     # Windows：標題列顏色

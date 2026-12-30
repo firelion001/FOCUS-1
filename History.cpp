@@ -134,4 +134,9 @@ bool hasSampleData() {
     return q.next() && q.value(0).toInt() > 0;
 }
 
+void clearAll() {
+    QSqlQuery q;
+    q.exec("DELETE FROM records");
+}
+
 } // namespace History

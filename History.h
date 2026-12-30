@@ -36,5 +36,6 @@ QList<NameCount> taskNames();                                   // 做過的任�
 void loadSampleData();                                          // 載入（會先清掉舊的示範資料）
 void clearSampleData();                                         // 只刪示範資料，不動自己的紀錄
 bool hasSampleData();
+void clearAll();                                                // 刪除全部紀錄（設定裡的「清除所有紀錄」）
 
 } // namespace History

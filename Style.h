@@ -51,7 +51,9 @@ inline bool isDark() { return current().dark; }
 
 inline QFont monoFont(int pt, bool bold = false) {
     QFont f;
-    f.setFamilies({"JetBrains Mono", "Consolas", "Menlo", "Courier New"});
+    // 英數用等寬字，中文自動接到各系統的清晰黑體（高解析度螢幕上也很銳利）
+    f.setFamilies({"JetBrains Mono", "Consolas", "Menlo", "Microsoft JhengHei UI", "PingFang TC",
+                   "Noto Sans CJK TC", "Courier New"});
     f.setStyleHint(QFont::Monospace);
     f.setPointSize(pt);
     f.setBold(bold);

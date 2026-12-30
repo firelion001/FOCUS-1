@@ -21,6 +21,7 @@ set(SOURCES
     SampleData.cpp
     HistoryDialog.h HistoryDialog.cpp
     Estimator.h Estimator.cpp
+    Kit.h
     resources.qrc
 )
 # Windows：讓 .exe 檔本身也有 logo 圖示
