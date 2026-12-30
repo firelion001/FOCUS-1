@@ -36,14 +36,14 @@ HistoryDialog::HistoryDialog(QWidget *parent) : QDialog(parent) {
     resize(620, 520);
 
     m_tree = new QTreeWidget;
-    m_tree->setColumnCount(4);
-    m_tree->setHeaderLabels({TR("colTask"), TR("colActual"), TR("colEstimate"), TR("colTime")});
+    m_tree->setColumnCount(5);
+    m_tree->setHeaderLabels({TR("colTask"), TR("colDiff"), TR("colActual"), TR("colEstimate"), TR("colTime")});
     m_tree->setRootIsDecorated(true);
     m_tree->setUniformRowHeights(true);
     m_tree->setSelectionMode(QAbstractItemView::NoSelection);
     m_tree->setFocusPolicy(Qt::NoFocus);
     m_tree->header()->setSectionResizeMode(0, QHeaderView::Stretch);
-    for (int c = 1; c < 4; ++c)
+    for (int c = 1; c < 5; ++c)
         m_tree->header()->setSectionResizeMode(c, QHeaderView::ResizeToContents);
 
     m_summary = new QLabel;
@@ -100,21 +100,23 @@ void HistoryDialog::reload() {
         if (day == QDate::currentDate()) dayText += "  " + TR("today");
         auto dayItem = new QTreeWidgetItem(m_tree);
         dayItem->setText(0, dayText);
-        dayItem->setText(1, durationText(dayTotal));
-        dayItem->setText(2, TR("taskCount").arg(it.value().size()));
-        for (int c = 0; c < 4; ++c) dayItem->setFont(c, dayFont);
-        dayItem->setForeground(1, Style::current().accent);
+        dayItem->setText(2, durationText(dayTotal));
+        dayItem->setText(3, TR("taskCount").arg(it.value().size()));
+        for (int c = 0; c < 5; ++c) dayItem->setFont(c, dayFont);
+        dayItem->setForeground(2, Style::current().accent);
 
         // 當天每一筆任務
         for (const auto &r : it.value()) {
             auto item = new QTreeWidgetItem(dayItem);
-            item->setText(0, r.name);
-            item->setText(1, durationText(r.actual));
-            item->setText(2, durationText(r.estimate));
-            item->setText(3, loc.toString(r.finishedAt.time(), "HH:mm"));
+            item->setText(0, r.detail.isEmpty() ? r.name : r.name + " · " + r.detail);
+            static const char *DiffKeys[] = {"diffEasy", "diffNormal", "diffHard"};
+            item->setText(1, TR(DiffKeys[qBound(1, r.difficulty, 3) - 1]));
+            item->setText(2, durationText(r.actual));
+            item->setText(3, durationText(r.estimate));
+            item->setText(4, loc.toString(r.finishedAt.time(), "HH:mm"));
             // 超過預估的實際時間標成橘色
             if (r.actual > r.estimate)
-                item->setForeground(1, Style::current().accent);
+                item->setForeground(2, Style::current().accent);
         }
         // 預設只展開今天和最近一天
         dayItem->setExpanded(day == QDate::currentDate() || it == std::prev(byDay.end()));

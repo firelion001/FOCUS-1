@@ -102,6 +102,11 @@ QDialog QLineEdit, QDialog QSpinBox, QDialog QComboBox {
     selection-background-color:{accent}; selection-color:#FFFFFF;
 }
 QDialog QPushButton { max-width:16777215; min-width:72px; }
+QListView#CompleterPopup {
+    background:{panel}; color:{text}; border:1px solid {panelBorder}; padding:4px; outline:0;
+}
+QListView#CompleterPopup::item { padding:6px 8px; border-radius:4px; }
+QListView#CompleterPopup::item:selected, QListView#CompleterPopup::item:hover { background:{accent}; color:#FFFFFF; }
 QComboBox QAbstractItemView { background:{panel}; color:{text}; selection-background-color:{accent}; selection-color:#FFFFFF; border:1px solid {panelBorder}; }
 
 QCheckBox { spacing:10px; color:{text}; background:transparent; }
@@ -157,6 +162,29 @@ QHeaderView::section {
     background:{panel}; color:{label}; border:none; border-bottom:1px solid {panelBorder};
     padding:6px 4px;
 }
+
+QLabel[role="tag"], QLabel[role="tagHard"] {
+    border-radius:4px; padding:1px 6px;
+}
+QLabel[role="tag"]     { background:{track}; color:{label}; }
+QLabel[role="tagHard"] { background:rgba(232, 87, 42, 0.18); color:{accent}; }
+
+QDialog QPushButton#Segment {
+    min-width:64px; max-width:16777215; min-height:30px; max-height:30px;
+    background:{control}; color:{text}; border:1px solid {controlBorder}; border-radius:0;
+}
+QDialog QPushButton#Segment[pos="first"] { border-top-left-radius:6px; border-bottom-left-radius:6px; }
+QDialog QPushButton#Segment[pos="mid"]   { border-left:none; }
+QDialog QPushButton#Segment[pos="last"]  { border-left:none; border-top-right-radius:6px; border-bottom-right-radius:6px; }
+QDialog QPushButton#Segment:checked      { background:{accent}; color:#FFFFFF; border-color:{accent}; }
+
+QFrame#SuggestBox { background:{control}; border:1px solid {panelBorder}; border-radius:10px; }
+QLabel#SuggestTitle { color:{accent}; font-size:16px; font-weight:bold; }
+QDialog QPushButton#Choice {
+    min-width:110px; max-width:16777215; min-height:30px; max-height:30px; padding:0 12px;
+    background:transparent; color:{text}; border:1px solid {controlBorder}; border-radius:6px;
+}
+QDialog QPushButton#Choice:checked { background:{accent}; color:#FFFFFF; border-color:{accent}; }
 
 QWidget#TaskItem { background:transparent; }
 QWidget#TaskItem[active="true"] { background:rgba(232, 87, 42, 0.12); border-radius:8px; }

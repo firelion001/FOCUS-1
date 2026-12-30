@@ -16,13 +16,15 @@
 static constexpr int MinMinutes = 1;
 static constexpr int MaxMinutes = 180;
 
-TaskItem::TaskItem(const QString &name, int minutes, QWidget *parent)
-    : QWidget(parent), m_name(name) {
+TaskItem::TaskItem(const QString &name, const QString &detail, int minutes,
+                   int difficulty, int userEstimate, int suggested, QWidget *parent)
+    : QWidget(parent), m_name(name.trimmed()), m_detail(detail.trimmed()),
+      m_difficulty(qBound(1, difficulty, 3)), m_userEstimate(userEstimate), m_suggested(suggested) {
     setObjectName("TaskItem");
     setAttribute(Qt::WA_StyledBackground);   // 讓 QSS 背景生效
     setCursor(Qt::PointingHandCursor);
 
-    m_check = new QCheckBox(name.toUpper());
+    m_check = new QCheckBox(displayName().toUpper());
     m_check->setFont(Style::monoFont(12));
     m_check->setCursor(Qt::PointingHandCursor);
     // 按框框時，checked 是「按下後」的新狀態
@@ -37,6 +39,11 @@ TaskItem::TaskItem(const QString &name, int minutes, QWidget *parent)
             emit reopenRequested(this);
         }
     });
+
+    // 難度小標籤：困難用橘色，其他用灰色
+    m_diffTag = new QLabel;
+    m_diffTag->setProperty("role", m_difficulty == 3 ? "tagHard" : "tag");
+    m_diffTag->setFont(Style::monoFont(9));
 
     m_dot = new QLabel;
     m_dot->setFixedSize(8, 8);
@@ -88,6 +95,8 @@ TaskItem::TaskItem(const QString &name, int minutes, QWidget *parent)
 
     auto top = new QHBoxLayout;
     top->addWidget(m_check);
+    top->addSpacing(6);
+    top->addWidget(m_diffTag);
     top->addStretch();
     top->addWidget(m_dot);
     top->addSpacing(6);
@@ -110,6 +119,8 @@ TaskItem::TaskItem(const QString &name, int minutes, QWidget *parent)
 
 // 所有會隨語言改變的文字都放這裡
 void TaskItem::retranslate() {
+    static const char *DiffKeys[] = {"diffEasy", "diffNormal", "diffHard"};
+    m_diffTag->setText(TR(DiffKeys[m_difficulty - 1]));
     m_check->setToolTip(TR("checkTip"));
     m_deleteBtn->setToolTip(TR("deleteTip"));
     m_spin->setToolTip(TR("spinTip"));
@@ -125,6 +136,10 @@ void TaskItem::updateResult() {
         m_result->setText(TR("doneResult").arg(minutes()).arg(actualMin)
                                          .arg(diff >= 0 ? "+" : "").arg(diff));
     }
+}
+
+QString TaskItem::displayName() const {
+    return m_detail.isEmpty() ? m_name : m_name + " · " + m_detail;
 }
 
 int TaskItem::minutes() const { return m_spin->value(); }

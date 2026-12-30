@@ -16,7 +16,8 @@ public:
     explicit MainWindow(QWidget *parent = nullptr);
 
 private:
-    TaskItem *createTask(const QString &name, int minutes);
+    TaskItem *createTask(const QString &name, int minutes, const QString &detail = QString(),
+                         int difficulty = 2, int userEstimate = 0, int suggested = 0);
     void selectTask(TaskItem *t);
     void startPause();
     void finishCurrent();

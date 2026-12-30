@@ -9,6 +9,22 @@
 
 namespace History {
 
+static Record readRecord(const QSqlQuery &q) {
+    Record r;
+    r.id = q.value(0).toInt();
+    r.name = q.value(1).toString();
+    r.detail = q.value(2).toString();
+    r.estimate = q.value(3).toInt();
+    r.actual = q.value(4).toInt();
+    r.finishedAt = QDateTime::fromString(q.value(5).toString(), Qt::ISODate);
+    r.difficulty = q.value(6).toInt();
+    r.userEstimate = q.value(7).toInt();
+    r.suggested = q.value(8).toInt();
+    return r;
+}
+
+static const char *Columns = "id, name, detail, estimate, actual, finished_at, difficulty, user_estimate, suggested";
+
 bool open() {
     // 資料庫檔案位置：…/AppData/Roaming/Group4/FOCUS-1/focus1.db（Windows）
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
@@ -26,21 +42,36 @@ bool open() {
     q.exec("CREATE TABLE IF NOT EXISTS records ("
            "  id          INTEGER PRIMARY KEY AUTOINCREMENT,"
            "  name        TEXT    NOT NULL,"
+           "  detail      TEXT    NOT NULL DEFAULT '',"
            "  estimate    INTEGER NOT NULL,"    // 秒
            "  actual      INTEGER NOT NULL,"    // 秒
-           "  finished_at TEXT    NOT NULL"     // ISO 格式，例如 2026-12-12T10:58:00
+           "  finished_at TEXT    NOT NULL,"    // ISO 格式，例如 2026-12-12T10:58:00
+           "  difficulty    INTEGER NOT NULL DEFAULT 2,"   // 1 簡單、2 普通、3 困難
+           "  user_estimate INTEGER NOT NULL DEFAULT 0,"   // 使用者自己估的秒數
+           "  suggested     INTEGER NOT NULL DEFAULT 0"    // 系統建議的秒數
            ")");
+
+    // 舊版資料庫缺少的欄位 → 補上（已經有的話這幾行會失敗，直接忽略）
+    q.exec("ALTER TABLE records ADD COLUMN detail TEXT NOT NULL DEFAULT ''");
+    q.exec("ALTER TABLE records ADD COLUMN difficulty INTEGER NOT NULL DEFAULT 2");
+    q.exec("ALTER TABLE records ADD COLUMN user_estimate INTEGER NOT NULL DEFAULT 0");
+    q.exec("ALTER TABLE records ADD COLUMN suggested INTEGER NOT NULL DEFAULT 0");
     return true;
 }
 
-int add(const QString &name, int estimate, int actual) {
+int add(const Record &r) {
     QSqlQuery q;
     // 用 ? 佔位再綁定值，任務名稱裡有引號也不會出錯（也能防 SQL injection）
-    q.prepare("INSERT INTO records (name, estimate, actual, finished_at) VALUES (?, ?, ?, ?)");
-    q.addBindValue(name);
-    q.addBindValue(estimate);
-    q.addBindValue(actual);
+    q.prepare("INSERT INTO records (name, detail, estimate, actual, finished_at, "
+              "difficulty, user_estimate, suggested) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+    q.addBindValue(r.name.trimmed());
+    q.addBindValue(r.detail.trimmed());
+    q.addBindValue(r.estimate);
+    q.addBindValue(r.actual);
     q.addBindValue(QDateTime::currentDateTime().toString(Qt::ISODate));
+    q.addBindValue(r.difficulty);
+    q.addBindValue(r.userEstimate);
+    q.addBindValue(r.suggested);
     if (!q.exec()) {
         qWarning() << "寫入紀錄失敗：" << q.lastError().text();
         return -1;
@@ -58,17 +89,28 @@ void remove(int id) {
 
 QList<Record> all() {
     QList<Record> list;
-    QSqlQuery q("SELECT id, name, estimate, actual, finished_at FROM records "
-                "ORDER BY finished_at DESC");
-    while (q.next()) {
-        Record r;
-        r.id = q.value(0).toInt();
-        r.name = q.value(1).toString();
-        r.estimate = q.value(2).toInt();
-        r.actual = q.value(3).toInt();
-        r.finishedAt = QDateTime::fromString(q.value(4).toString(), Qt::ISODate);
-        list << r;
-    }
+    QSqlQuery q(QString("SELECT %1 FROM records ORDER BY finished_at DESC").arg(Columns));
+    while (q.next()) list << readRecord(q);
+    return list;
+}
+
+QList<Record> byName(const QString &name) {
+    QList<Record> list;
+    QSqlQuery q;
+    // COLLATE NOCASE：英文大小寫視為相同（"Qt 專題" = "QT 專題"）
+    q.prepare(QString("SELECT %1 FROM records WHERE name = ? COLLATE NOCASE "
+                      "ORDER BY finished_at ASC").arg(Columns));
+    q.addBindValue(name.trimmed());
+    q.exec();
+    while (q.next()) list << readRecord(q);
+    return list;
+}
+
+QList<NameCount> taskNames() {
+    QList<NameCount> list;
+    QSqlQuery q("SELECT name, COUNT(*) AS c, MAX(finished_at) AS last FROM records "
+                "GROUP BY name COLLATE NOCASE ORDER BY last DESC");
+    while (q.next()) list << NameCount{q.value(0).toString(), q.value(1).toInt()};
     return list;
 }
 

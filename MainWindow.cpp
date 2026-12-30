@@ -7,6 +7,7 @@
 #include "I18n.h"
 #include "History.h"
 #include "HistoryDialog.h"
+#include "Estimator.h"
 #include <QPushButton>
 #include <QLabel>
 #include <QHBoxLayout>
@@ -25,6 +26,14 @@
 #include <QMenu>
 #include <QIcon>
 #include <QComboBox>
+#include <QButtonGroup>
+#include <QFrame>
+#include <QCompleter>
+#include <QStandardItemModel>
+#include <QAbstractItemView>
+#include <QSignalBlocker>
+#include <memory>
+#include <cmath>
 #ifdef Q_OS_WIN
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -169,14 +178,15 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent) {
     setThemeMode(QSettings().value("themeMode", ThemeSystem).toInt());
 
     // ================= 範例任務 =================
-    selectTask(createTask("機統習題 Ch4", 45));
-    createTask("Qt 專題 UI", 40);
-    createTask("洗衣服", 15);
+    selectTask(createTask("機統習題", 45, "Ch4", 3));
+    createTask("Qt 專題", 40, "UI", 2);
+    createTask("洗衣服", 15, QString(), 1);
     updateButtons();
 }
 
-TaskItem *MainWindow::createTask(const QString &name, int minutes) {
-    auto t = new TaskItem(name, minutes);
+TaskItem *MainWindow::createTask(const QString &name, int minutes, const QString &detail,
+                                 int difficulty, int userEstimate, int suggested) {
+    auto t = new TaskItem(name, detail, minutes, difficulty, userEstimate, suggested);
     m_taskLayout->insertWidget(m_taskLayout->count() - 1, t);   // 插在 stretch 前面
 
     connect(t, &TaskItem::selected, this, &MainWindow::selectTask);
@@ -202,7 +212,7 @@ void MainWindow::selectTask(TaskItem *t) {
         m_timer->setTarget(t->minutes() * 60);
         m_ring->setTotal(t->minutes() * 60);
         m_ring->setEmpty(false);
-        m_mini->setTaskName(t->name());
+        m_mini->setTaskName(t->displayName());
     } else {
         showNoTask();
     }
@@ -222,7 +232,15 @@ void MainWindow::finishCurrent() {
     const int actual = m_timer->finish();
     m_current->markDone(actual);
     // 寫進歷史紀錄（SQLite），之後智慧預估也從這裡讀資料
-    m_current->setRecordId(History::add(m_current->name(), estimate, actual));
+    History::Record rec;
+    rec.name = m_current->name();
+    rec.detail = m_current->detail();
+    rec.estimate = estimate;                       // 最後採用的預估
+    rec.actual = actual;
+    rec.difficulty = m_current->difficulty();
+    rec.userEstimate = m_current->userEstimate();  // 自己原本估的（之後可比較誰比較準）
+    rec.suggested = m_current->suggested();        // 系統當時的建議
+    m_current->setRecordId(History::add(rec));
 
     m_current = nullptr;
     selectNextUndone();
@@ -259,7 +277,7 @@ void MainWindow::deleteTask(TaskItem *t) {
     QMessageBox box(this);
     box.setWindowTitle(TR("deleteTask"));
     box.setIcon(QMessageBox::Question);
-    box.setText(TR("delConfirm").arg(t->name()));
+    box.setText(TR("delConfirm").arg(t->displayName()));
     if (running) box.setInformativeText(TR("delRunning"));
     auto yes = box.addButton(TR("delete"), QMessageBox::DestructiveRole);
     box.addButton(TR("cancel"), QMessageBox::RejectRole);
@@ -296,23 +314,139 @@ void MainWindow::showNoTask() {
 }
 
 void MainWindow::addTask() {
-    // 自己做一個中文的新增視窗：任務名稱 + 預估分鐘
+    // 新增任務視窗：任務 → 這次要做 → 我預估 → 難度 → 看建議，自己決定用哪個時間
     QDialog dlg(this);
     dlg.setWindowTitle(TR("addTitle"));
     dlg.setStyleSheet(Style::sheet());
+    dlg.setMinimumWidth(480);
 
+    // ---- 任務名稱 + 自動完成（做過的任務，最近的在前）----
     auto nameEdit = new QLineEdit;
     nameEdit->setPlaceholderText(TR("namePh"));
+    auto model = new QStandardItemModel(&dlg);
+    for (const auto &nc : History::taskNames()) {
+        // 選單顯示「機統習題    6 次」，選了之後只填入「機統習題」
+        auto item = new QStandardItem(nc.name + "    " + TR("timesDone").arg(nc.count));
+        item->setData(nc.name, Qt::UserRole);
+        model->appendRow(item);
+    }
+    auto completer = new QCompleter(model, &dlg);
+    completer->setCompletionRole(Qt::UserRole);
+    completer->setCaseSensitivity(Qt::CaseInsensitive);
+    completer->setFilterMode(Qt::MatchContains);          // 打中間的字也找得到
+    completer->setMaxVisibleItems(6);
+    nameEdit->setCompleter(completer);
+    completer->popup()->setObjectName("CompleterPopup");  // 彈出選單不會繼承對話框樣式，要自己套
+    completer->popup()->setStyleSheet(Style::sheet());
 
-    auto minSpin = new QSpinBox;
-    minSpin->setRange(1, 180);
-    minSpin->setValue(25);              // 之後改成帶入智慧預估的建議時間
-    minSpin->setSuffix(TR("minSuffix"));
+    // ---- 這次要做的部分 ----
+    auto detailEdit = new QLineEdit;
+    detailEdit->setPlaceholderText(TR("detailPh"));
 
+    // ---- 我預估 ----
+    auto mySpin = new QSpinBox;
+    mySpin->setRange(1, 180);
+    mySpin->setValue(25);
+    mySpin->setSuffix(TR("minSuffix"));
+
+    // ---- 難度：三個按鈕，一次只能選一個 ----
+    auto diffGroup = new QButtonGroup(&dlg);
+    auto diffRow = new QHBoxLayout;
+    diffRow->setSpacing(0);
+    const char *diffKeys[] = {"diffEasy", "diffNormal", "diffHard"};
+    for (int d = 1; d <= 3; ++d) {
+        auto b = new QPushButton(TR(diffKeys[d - 1]));
+        b->setObjectName("Segment");
+        b->setCheckable(true);
+        b->setCursor(Qt::PointingHandCursor);
+        b->setProperty("pos", d == 1 ? "first" : d == 3 ? "last" : "mid");
+        diffGroup->addButton(b, d);                       // id = 難度
+        diffRow->addWidget(b);
+    }
+    diffGroup->button(2)->setChecked(true);               // 預設普通
+    diffRow->addStretch();
+
+    // ---- 建議區塊：建議時間 + 計算過程 + 兩個選擇 ----
+    auto box = new QFrame;
+    box->setObjectName("SuggestBox");
+    auto title = new QLabel;
+    title->setObjectName("SuggestTitle");
+    auto detailLines = new QLabel;
+    detailLines->setProperty("role", "caption");
+    detailLines->setWordWrap(true);
+
+    auto useBtn = new QPushButton;                        // 使用建議
+    auto keepBtn = new QPushButton;                       // 維持自己的
+    for (auto b : {useBtn, keepBtn}) {
+        b->setObjectName("Choice");
+        b->setCheckable(true);
+        b->setCursor(Qt::PointingHandCursor);
+    }
+    auto choiceGroup = new QButtonGroup(&dlg);
+    choiceGroup->addButton(useBtn, 1);
+    choiceGroup->addButton(keepBtn, 0);
+    useBtn->setChecked(true);                             // 預設使用建議
+
+    auto choiceRow = new QHBoxLayout;
+    choiceRow->setSpacing(8);
+    choiceRow->addWidget(useBtn);
+    choiceRow->addWidget(keepBtn);
+    choiceRow->addStretch();
+
+    auto boxLayout = new QVBoxLayout(box);
+    boxLayout->setContentsMargins(14, 12, 14, 12);
+    boxLayout->setSpacing(6);
+    boxLayout->addWidget(title);
+    boxLayout->addWidget(detailLines);
+    boxLayout->addSpacing(4);
+    boxLayout->addLayout(choiceRow);
+
+    // 目前的建議（按「新增」時要用）
+    auto current = std::make_shared<Suggestion>();
+    auto toMin = [](int sec) { return qMax(1, (sec + 30) / 60); };
+
+    // 任一欄位改變就重新計算
+    auto recompute = [=] {
+        const int d = diffGroup->checkedId();
+        *current = Estimator::suggest(nameEdit->text(), mySpin->value() * 60, d);
+        const Suggestion &sg = *current;
+
+        QString t = TR("sugTitle").arg(toMin(sg.seconds));
+        if (sg.hasRange) t += TR("sugRange").arg(toMin(sg.low)).arg(toMin(sg.high));
+        title->setText(t);
+
+        // 計算過程，一行一行列出來，讓使用者知道數字怎麼來的
+        QStringList lines;
+        lines << TR("lineUser").arg(mySpin->value())
+                               .arg(TR(diffKeys[d - 1]))
+                               .arg(QString::number(sg.multiplier, 'f', 2))
+                               .arg(toMin(sg.adjustedUser))
+                 + (sg.multiplierLearned ? TR("learned") : QString());
+        if (sg.samples > 0) {
+            const int wPct = int(std::lround(sg.weight * 100));
+            lines << TR("lineHistory").arg(sg.samples).arg(sg.basedOn)
+                                      .arg(TR(diffKeys[d - 1])).arg(toMin(sg.historySeconds));
+            lines << TR("lineWeight").arg(wPct).arg(100 - wPct);
+        } else {
+            lines << TR("lineNoHistory");
+        }
+        detailLines->setText(lines.join("\n"));
+
+        useBtn->setText(TR("useSuggest").arg(toMin(sg.seconds)));
+        keepBtn->setText(TR("keepMine").arg(mySpin->value()));
+    };
+    connect(nameEdit, &QLineEdit::textChanged, &dlg, recompute);
+    connect(mySpin, &QSpinBox::valueChanged, &dlg, recompute);
+    connect(diffGroup, &QButtonGroup::idClicked, &dlg, recompute);
+    connect(completer, qOverload<const QString &>(&QCompleter::activated), &dlg,
+            [detailEdit] { detailEdit->setFocus(); });    // 選了任務 → 跳到「這次要做」
+    recompute();
+
+    // ---- 新增／取消 ----
     auto buttons = new QDialogButtonBox;
     auto okBtn = buttons->addButton(TR("add"), QDialogButtonBox::AcceptRole);
     buttons->addButton(TR("cancel"), QDialogButtonBox::RejectRole);
-    okBtn->setObjectName("Done");       // 套用橘色按鈕樣式
+    okBtn->setObjectName("Done");
     okBtn->setEnabled(false);
     connect(nameEdit, &QLineEdit::textChanged, okBtn,
             [okBtn](const QString &t) { okBtn->setEnabled(!t.trimmed().isEmpty()); });
@@ -323,13 +457,19 @@ void MainWindow::addTask() {
     form->setContentsMargins(20, 20, 20, 16);
     form->setSpacing(12);
     form->addRow(TR("taskName"), nameEdit);
-    form->addRow(TR("estimate"), minSpin);
+    form->addRow(TR("detail"), detailEdit);
+    form->addRow(TR("myEstimate"), mySpin);
+    form->addRow(TR("difficulty"), diffRow);
+    form->addRow(box);
     form->addRow(buttons);
 
-    if (dlg.exec() == QDialog::Accepted) {
-        TaskItem *t = createTask(nameEdit->text().trimmed(), minSpin->value());
-        if (!m_current) selectTask(t);  // 原本是「無任務」→ 直接選新任務
-    }
+    if (dlg.exec() != QDialog::Accepted) return;
+
+    const bool useSuggestion = (choiceGroup->checkedId() == 1);
+    const int minutes = useSuggestion ? toMin(current->seconds) : mySpin->value();
+    TaskItem *t = createTask(nameEdit->text().trimmed(), minutes, detailEdit->text().trimmed(),
+                             diffGroup->checkedId(), mySpin->value() * 60, current->seconds);
+    if (!m_current) selectTask(t);      // 原本是「無任務」→ 直接選新任務
 }
 
 void MainWindow::toggleMini() {

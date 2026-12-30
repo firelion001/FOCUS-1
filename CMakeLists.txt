@@ -19,6 +19,7 @@ set(SOURCES
     I18n.h
     History.h History.cpp
     HistoryDialog.h HistoryDialog.cpp
+    Estimator.h Estimator.cpp
     resources.qrc
 )
 # Windows：讓 .exe 檔本身也有 logo 圖示

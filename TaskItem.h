@@ -11,9 +11,15 @@ class QPushButton;
 class TaskItem : public QWidget {
     Q_OBJECT
 public:
-    explicit TaskItem(const QString &name, int minutes, QWidget *parent = nullptr);
+    TaskItem(const QString &name, const QString &detail, int minutes,
+             int difficulty = 2, int userEstimate = 0, int suggested = 0, QWidget *parent = nullptr);
 
-    QString name() const { return m_name; }
+    QString name() const   { return m_name; }      // 任務（類別），例如「機統習題」
+    QString detail() const { return m_detail; }    // 這次的部分，例如「Ch5 習題 1–10」
+    QString displayName() const;                   // 畫面上顯示：「機統習題 · Ch5 習題 1–10」
+    int difficulty() const   { return m_difficulty; }    // 1 簡單、2 普通、3 困難
+    int userEstimate() const { return m_userEstimate; }  // 使用者自己估的秒數
+    int suggested() const    { return m_suggested; }     // 系統建議的秒數
     int minutes() const;
     bool isDone() const;
 
@@ -37,13 +43,18 @@ protected:
 
 private:
     QString m_name;
+    QString m_detail;
+    int m_difficulty = 2;
+    int m_userEstimate = 0;
+    int m_suggested = 0;
+    QLabel *m_diffTag;                // 名稱旁邊的難度小標籤
     QCheckBox *m_check;
     QSlider *m_slider;
     QSpinBox *m_spin;                 // 黑底數字框：可以直接打數字
     QLabel *m_dot;
     QPushButton *m_deleteBtn;
     QLabel *m_result;
-    int m_doneSeconds = -1;
-    int m_recordId = -1;              // -1 = 沒有寫入歷史紀錄           // 完成時記下的實際秒數（-1 = 未計時）
+    int m_doneSeconds = -1;           // 完成時記下的實際秒數（-1 = 未計時）
+    int m_recordId = -1;              // -1 = 沒有寫入歷史紀錄
     void updateResult();
 };
