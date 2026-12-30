@@ -34,6 +34,9 @@
 #include <QStandardItemModel>
 #include <QAbstractItemView>
 #include <QSignalBlocker>
+#include <QTimer>
+#include <QTime>
+#include <QStyle>
 #include <QDragEnterEvent>
 #include <QDragMoveEvent>
 #include <QDropEvent>
@@ -114,9 +117,16 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent) {
     btns->addWidget(m_doneBtn);
     btns->addStretch();
 
+    // 圓環下方一行小字：預計幾點完成（逾時改成橘色的「已超過…」）
+    m_endLabel = new QLabel;
+    m_endLabel->setObjectName("EndTime");
+    m_endLabel->setFont(Style::monoFont(10));
+    m_endLabel->setAlignment(Qt::AlignCenter);
+
     auto left = new QVBoxLayout;
     left->setSpacing(16);
     left->addWidget(m_ring, 1);
+    left->addWidget(m_endLabel);
     left->addLayout(btns);
 
     // ---- 右邊：任務清單 ② ＋ NEW TASK ----
@@ -164,6 +174,12 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent) {
     // 計時邏輯每次更新 → 圓環和小視窗一起更新
     connect(m_timer, &CountdownTimer::ticked, m_ring, &RingWidget::setRemaining);
     connect(m_timer, &CountdownTimer::ticked, m_mini, &MiniTimer::setRemaining);
+    connect(m_timer, &CountdownTimer::ticked, this, &MainWindow::updateEndTime);
+    // 暫停或還沒開始時計時器不會發訊號，但「現在時間」一直在走 → 另外每秒更新一次
+    m_clock = new QTimer(this);
+    m_clock->setInterval(1000);
+    connect(m_clock, &QTimer::timeout, this, &MainWindow::updateEndTime);
+    m_clock->start();
     connect(m_timer, &CountdownTimer::stateChanged, this, &MainWindow::updateButtons);
     connect(m_timer, &CountdownTimer::overtimeStarted, this, [this] {
         QApplication::beep();
@@ -236,6 +252,7 @@ void MainWindow::selectTask(TaskItem *t) {
         m_ring->setTotal(t->minutes() * 60);
         m_ring->setEmpty(false);
         m_mini->setTaskName(t->displayName());
+        updateEndTime();
     } else {
         showNoTask();
     }
@@ -400,6 +417,33 @@ void MainWindow::selectNextUndone() {
 void MainWindow::showNoTask() {
     m_ring->setEmpty(true);
     m_mini->setNoTask();
+    updateEndTime();
+}
+
+// 預計完成時間：現在 + 剩下的時間；逾時就顯示超過多久和現在幾點
+void MainWindow::updateEndTime() {
+    QString text;
+    bool over = false;
+    if (m_current) {
+        const int remaining = m_timer->remaining();
+        const QTime now = QTime::currentTime();
+        if (remaining >= 0) {
+            text = TR("endAt").arg(now.addSecs(remaining).toString("HH:mm"));
+        } else {
+            over = true;
+            const int overMin = -remaining / 60;
+            text = overMin > 0 ? TR("overBy").arg(overMin).arg(now.toString("HH:mm"))
+                               : TR("overJust").arg(now.toString("HH:mm"));
+        }
+    }
+    m_endLabel->setText(text);
+    m_endLabel->setVisible(!text.isEmpty());
+    if (m_endLabel->property("over").toBool() != over) {   // 顏色有變才重新套 QSS
+        m_endLabel->setProperty("over", over);
+        m_endLabel->style()->unpolish(m_endLabel);
+        m_endLabel->style()->polish(m_endLabel);
+    }
+    m_mini->setEndText(text, over);
 }
 
 void MainWindow::addTask() {
@@ -721,6 +765,7 @@ void MainWindow::retranslate() {
 
 
     m_mini->retranslate();
+    updateEndTime();
 
     // 每一列任務也要更新（提示文字、完成結果）
     for (int i = 0; i < m_taskLayout->count(); ++i)

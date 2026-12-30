@@ -191,6 +191,8 @@ QDialog QPushButton#Choice {
 QDialog QPushButton#Choice:checked { background:{accent}; color:#FFFFFF; border-color:{accent}; }
 
 QWidget#TaskItem { background:transparent; }
+QLabel#EndTime { color:{label}; }
+QLabel#EndTime[over="true"] { color:{accent}; }
 QFrame#DropLine { background:{accent}; border:none; border-radius:1px; }
 QWidget#TaskItem[active="true"] { background:rgba(232, 87, 42, 0.12); border-radius:8px; }
 QScrollArea, QScrollArea > QWidget > QWidget { background:transparent; border:none; }

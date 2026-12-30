@@ -35,6 +35,10 @@ MiniTimer::MiniTimer(QWidget *parent) : QWidget(parent) {
     m_name = new QLabel;
     m_name->setFont(crisp(Style::monoFont(10)));
 
+    m_end = new QLabel;
+    m_end->setFont(crisp(Style::monoFont(8)));
+    m_end->setVisible(false);
+
     m_time = new QLabel("00:00");
     m_time->setFont(crisp(Style::monoFont(16, true)));
 
@@ -42,7 +46,12 @@ MiniTimer::MiniTimer(QWidget *parent) : QWidget(parent) {
     row->setContentsMargins(10, 8, 12, 8);
     row->setSpacing(10);
     row->addWidget(m_logo);
-    row->addWidget(m_name);
+    // 名稱和預計完成時間上下兩行
+    auto textCol = new QVBoxLayout;
+    textCol->setSpacing(1);
+    textCol->addWidget(m_name);
+    textCol->addWidget(m_end);
+    row->addLayout(textCol);
     row->addWidget(m_time);
 
     applyTheme();
@@ -58,6 +67,8 @@ void MiniTimer::setTaskName(const QString &name) {
 void MiniTimer::setNoTask() {
     m_hasTask = false;
     m_name->setText(TR("noTask"));
+    m_end->clear();
+    m_end->setVisible(false);
     setRemaining(0);
     adjustSize();
 }
@@ -83,8 +94,25 @@ void MiniTimer::setRemaining(int seconds) {
                       .arg(over ? t.overBg.name() : t.panel.name(),
                            over ? t.accent.name() : t.panelBorder.name()));
     m_name->setStyleSheet(QString("color:%1; background:transparent;").arg(t.label.name()));
+    m_end->setStyleSheet(QString("color:%1; background:transparent;")
+                             .arg(m_endOver ? t.accent.name() : t.textDone.name()));
     m_time->setStyleSheet(QString("background:%1; color:%2; border-radius:4px; padding:2px 8px;")
                               .arg(t.lcd.name(), over ? t.accent.name() : t.lcdText.name()));
+}
+
+void MiniTimer::setEndText(const QString &text, bool over) {
+    if (!m_hasTask || text.isEmpty()) {
+        if (m_end->isVisible()) { m_end->setVisible(false); adjustSize(); }
+        return;
+    }
+    const bool changedLayout = !m_end->isVisible();
+    m_end->setText(text);
+    if (over != m_endOver) {
+        m_endOver = over;
+        setRemaining(m_remaining);          // 重新上色（逾時變橘色）
+    }
+    m_end->setVisible(true);
+    if (changedLayout || m_end->sizeHint().width() > m_end->width()) adjustSize();
 }
 
 void MiniTimer::applyTheme() {

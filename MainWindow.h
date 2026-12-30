@@ -10,6 +10,7 @@ class QPushButton;
 class QVBoxLayout;
 class QLabel;
 class QFrame;
+class QTimer;
 
 class MainWindow : public QWidget {
     Q_OBJECT
@@ -33,6 +34,7 @@ private:
     void completeTask(TaskItem *t);
     void selectNextUndone();
     void showNoTask();
+    void updateEndTime();                  // 「預計 12:51 完成」／「已超過 3 分鐘 · 現在 12:54」
     void reopenTask(TaskItem *t);
     void deleteTask(TaskItem *t);
     void addTask();
@@ -64,6 +66,8 @@ private:
     int m_langMode = LangSystem;
     QVBoxLayout *m_taskLayout;
     QWidget *m_listHost;
+    QLabel *m_endLabel;                // 圓環下方的預計完成時間
+    QTimer *m_clock;                   // 每秒更新預計完成時間（暫停時也要往後推）
     QFrame *m_dropLine;                // 拖曳時顯示放下位置的橘線
     TaskItem *m_current = nullptr;
 };

@@ -12,6 +12,7 @@ public:
     void setNoTask();          // 清單裡沒有可以做的任務 → 顯示「無任務」
     void retranslate();        // 切換語言時更新「無任務」
     void setRemaining(int seconds);
+    void setEndText(const QString &text, bool over);   // 名稱下面的小字：預計完成／已超過
     void applyTheme();         // 切換深淺色時呼叫
 
 signals:
@@ -28,6 +29,8 @@ private:
     QWidget *m_card;          // 真正有圓角、有底色的那一塊
     QLabel *m_logo;
     QLabel *m_name;
+    QLabel *m_end;            // 名稱下面那行小字
+    bool m_endOver = false;
     QLabel *m_time;
     QPoint m_dragOffset;
     int m_remaining = 0;

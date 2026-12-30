@@ -47,6 +47,9 @@ inline const QHash<QString, Row> &table() {
         {"menuDark",     {"深色", "Dark", "Gelap"}},
 
         {"noTask",       {"無任務", "No task", "Tidak ada tugas"}},
+        {"endAt",        {"預計 %1 完成", "Done by %1", "Perkiraan selesai %1"}},
+        {"overBy",       {"已超過 %1 分鐘 · 現在 %2", "%1 min over · now %2", "Lewat %1 menit · sekarang %2"}},
+        {"overJust",     {"剛超過 · 現在 %1", "Just over · now %1", "Baru saja lewat · sekarang %1"}},
 
         // ---- 計時按鈕 ----
         {"pauseTip",     {"開始／暫停", "Start / Pause", "Mulai / Jeda"}},
