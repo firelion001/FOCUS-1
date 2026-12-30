@@ -2,6 +2,11 @@
 
 日期是該版本完成的日期。1.x 是單機版，2.x 開始加入連線功能。
 
+## 1.14：修正建置錯誤（2026-12-20）
+
+### 修正
+- undefined reference to History::clearSampleData()、hasSampleData()
+
 ## 1.13：示範資料（2026-12-20）
 
 ### 新增與改變

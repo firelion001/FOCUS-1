@@ -122,6 +122,8 @@ QList<NameCount> taskNames() {
 } // namespace History
 
 // ======================= 示範資料 =======================
+namespace History {
+
 void clearSampleData() {
     QSqlQuery q;
     q.exec("DELETE FROM records WHERE sample = 1");
@@ -131,3 +133,5 @@ bool hasSampleData() {
     QSqlQuery q("SELECT COUNT(*) FROM records WHERE sample = 1");
     return q.next() && q.value(0).toInt() > 0;
 }
+
+} // namespace History
