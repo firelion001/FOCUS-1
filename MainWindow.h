@@ -9,7 +9,6 @@ class MiniTimer;
 class QPushButton;
 class QVBoxLayout;
 class QLabel;
-class QAction;
 
 class MainWindow : public QWidget {
     Q_OBJECT
@@ -35,7 +34,6 @@ private:
     void applyTheme(bool dark);      // 真正換顏色
     void updateTitleBar();           // 標題列顏色跟 app 一樣（Windows）
     bool systemIsDark() const;
-    void updateThemeButtonText();
 
     // ---- 語言 ----
     enum LangMode { LangSystem = 0, LangZh = 1, LangEn = 2, LangId = 3 };
@@ -48,12 +46,10 @@ private:
     MiniTimer *m_mini;
     QPushButton *m_pauseBtn;
     QPushButton *m_doneBtn;
-    QPushButton *m_themeBtn;
     QPushButton *m_settingsBtn;
     QPushButton *m_historyBtn;
     QPushButton *m_miniBtn;
     QPushButton *m_newBtn;
-    QList<QAction *> m_themeActions;
     int m_themeMode = ThemeSystem;
     int m_langMode = LangSystem;
     QVBoxLayout *m_taskLayout;

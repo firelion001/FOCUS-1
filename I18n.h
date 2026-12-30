@@ -42,9 +42,6 @@ inline const QHash<QString, Row> &table() {
         {"miniTip",      {"開啟置頂小視窗（雙擊小視窗可回到這裡）",
                           "Open the always-on-top mini timer (double-click it to come back)",
                           "Buka timer mini di atas jendela lain (klik dua kali untuk kembali)"}},
-        {"themeSystem",  {"◐ 跟隨系統 ▾", "◐ System ▾", "◐ Ikuti sistem ▾"}},
-        {"themeLight",   {"☀ 淺色 ▾", "☀ Light ▾", "☀ Terang ▾"}},
-        {"themeDark",    {"☾ 深色 ▾", "☾ Dark ▾", "☾ Gelap ▾"}},
         {"menuSystem",   {"跟隨系統", "Follow system", "Ikuti sistem"}},
         {"menuLight",    {"淺色", "Light", "Terang"}},
         {"menuDark",     {"深色", "Dark", "Gelap"}},
@@ -104,6 +101,7 @@ inline const QHash<QString, Row> &table() {
         // ---- 設定視窗 ----
         {"settingsTitle",{"設定", "Settings", "Pengaturan"}},
         {"language",     {"語言：", "Language:", "Bahasa:"}},
+        {"appearance",   {"外觀：", "Appearance:", "Tampilan:"}},
         {"langSystem",   {"跟隨系統", "Follow system", "Ikuti sistem"}},
         {"close",        {"關閉", "Close", "Tutup"}},
     };

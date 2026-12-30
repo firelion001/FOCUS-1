@@ -23,7 +23,6 @@
 #include <QSettings>
 #include <QMessageBox>
 #include <QMenu>
-#include <QActionGroup>
 #include <QIcon>
 #include <QComboBox>
 #ifdef Q_OS_WIN
@@ -54,7 +53,7 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent) {
     outer->setContentsMargins(16, 16, 16, 16);
     outer->addWidget(panel);
 
-    // ---- 最上排：只放右邊的「主題」和「小視窗 ④」（logo 和名稱已經在視窗標題列）----
+    // ---- 最上排：右邊放「歷史紀錄」「設定」「小視窗 ④」（logo 和名稱已經在視窗標題列）----
     // 文字都在 retranslate() 裡設定，切換語言時才能一起更新
     m_miniBtn = new QPushButton;
     m_miniBtn->setObjectName("MiniBtn");
@@ -71,32 +70,12 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent) {
     m_settingsBtn->setFont(Style::monoFont(10));
     m_settingsBtn->setCursor(Qt::PointingHandCursor);
 
-    // 主題按鈕：點下去出現選單，三選一
-    m_themeBtn = new QPushButton;
-    m_themeBtn->setObjectName("ThemeBtn");
-    m_themeBtn->setFont(Style::monoFont(10));
-    m_themeBtn->setCursor(Qt::PointingHandCursor);
-    auto themeMenu = new QMenu(m_themeBtn);
-    auto group = new QActionGroup(themeMenu);   // 同一時間只能勾一個
-    for (int i = 0; i < 3; ++i) {
-        QAction *a = themeMenu->addAction(QString());   // 文字在 retranslate() 設定
-        a->setCheckable(true);
-        a->setData(i);                          // 0 = 跟隨系統、1 = 淺色、2 = 深色
-        group->addAction(a);
-        m_themeActions << a;
-    }
-    connect(group, &QActionGroup::triggered, this,
-            [this](QAction *a) { setThemeMode(a->data().toInt()); });
-    m_themeBtn->setMenu(themeMenu);
-
     auto header = new QHBoxLayout;
     header->setSpacing(8);
     header->addStretch();
     header->addWidget(m_historyBtn);
     header->addSpacing(12);
     header->addWidget(m_settingsBtn);
-    header->addSpacing(12);
-    header->addWidget(m_themeBtn);
     header->addSpacing(12);
     header->addWidget(m_miniBtn);
 
@@ -383,9 +362,6 @@ bool MainWindow::systemIsDark() const {
 void MainWindow::setThemeMode(int mode) {
     m_themeMode = qBound(0, mode, 2);
     QSettings().setValue("themeMode", m_themeMode);
-    m_themeActions[m_themeMode]->setChecked(true);
-
-    updateThemeButtonText();
 
 #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
     // Qt 6.8+：告訴系統這個程式要用哪種配色，macOS 的標題列也會跟著變深／淺
@@ -455,10 +431,6 @@ void MainWindow::retranslate() {
     m_pauseBtn->setToolTip(TR("pauseTip"));
     m_doneBtn->setToolTip(TR("doneTip"));
 
-    const char *menuKeys[] = {"menuSystem", "menuLight", "menuDark"};
-    for (int i = 0; i < m_themeActions.size(); ++i)
-        m_themeActions[i]->setText(TR(menuKeys[i]));
-    updateThemeButtonText();
 
     m_mini->retranslate();
 
@@ -468,10 +440,6 @@ void MainWindow::retranslate() {
             t->retranslate();
 }
 
-void MainWindow::updateThemeButtonText() {
-    const char *keys[] = {"themeSystem", "themeLight", "themeDark"};
-    m_themeBtn->setText(TR(keys[m_themeMode]));
-}
 
 // 設定視窗（之後要加的設定也放這裡）
 void MainWindow::openSettings() {
@@ -487,6 +455,12 @@ void MainWindow::openSettings() {
     langBox->addItem(I18n::nativeName(I18n::Id));
     langBox->setCurrentIndex(m_langMode);
 
+    // 外觀：跟隨系統／淺色／深色
+    auto themeLabel = new QLabel;
+    auto themeBox = new QComboBox;
+    themeBox->addItems({QString(), QString(), QString()});   // 文字在 refresh() 裡依語言設定
+    themeBox->setCurrentIndex(m_themeMode);
+
     auto closeBtn = new QPushButton;
     closeBtn->setObjectName("Done");
     connect(closeBtn, &QPushButton::clicked, &dlg, &QDialog::accept);
@@ -497,6 +471,10 @@ void MainWindow::openSettings() {
         langLabel->setText(TR("language"));
         langBox->setItemText(0, QString("%1（%2）").arg(TR("langSystem"),
                                                     I18n::nativeName(I18n::systemLang())));
+        themeLabel->setText(TR("appearance"));
+        themeBox->setItemText(0, QString("◐ ") + TR("menuSystem"));
+        themeBox->setItemText(1, QString("☀ ") + TR("menuLight"));
+        themeBox->setItemText(2, QString("☾ ") + TR("menuDark"));
         closeBtn->setText(TR("close"));
     };
     refresh();
@@ -506,11 +484,17 @@ void MainWindow::openSettings() {
         setLanguageMode(i);
         refresh();
     });
+    connect(themeBox, &QComboBox::currentIndexChanged, &dlg, [&](int i) {
+        setThemeMode(i);
+        // 設定視窗本身也要換成新的顏色
+        dlg.setStyleSheet(Style::sheet() + "QDialog QComboBox { min-width:200px; }");
+    });
 
     auto form = new QFormLayout(&dlg);
     form->setContentsMargins(24, 24, 24, 20);
     form->setSpacing(14);
     form->addRow(langLabel, langBox);
+    form->addRow(themeLabel, themeBox);
     auto btnRow = new QHBoxLayout;
     btnRow->addStretch();
     btnRow->addWidget(closeBtn);
