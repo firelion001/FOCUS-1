@@ -160,6 +160,8 @@ QTreeWidget {
     padding:4px; outline:0;
 }
 QTreeWidget::item { padding:5px 2px; border:none; }
+QTreeWidget::item:hover { background:{control}; }
+QTreeWidget::item:selected { background:{overBg}; color:{text}; }
 QHeaderView::section {
     background:{panel}; color:{label}; border:none; border-bottom:1px solid {panelBorder};
     padding:6px 4px;
@@ -189,6 +191,7 @@ QDialog QPushButton#Choice {
 QDialog QPushButton#Choice:checked { background:{accent}; color:#FFFFFF; border-color:{accent}; }
 
 QWidget#TaskItem { background:transparent; }
+QFrame#DropLine { background:{accent}; border:none; border-radius:1px; }
 QWidget#TaskItem[active="true"] { background:rgba(232, 87, 42, 0.12); border-radius:8px; }
 QScrollArea, QScrollArea > QWidget > QWidget { background:transparent; border:none; }
 QScrollBar:vertical { background:transparent; width:8px; }
@@ -203,6 +206,7 @@ QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height:0; }
         {"control", t.control}, {"controlBorder", t.controlBorder},
         {"controlHover", t.controlHover}, {"input", t.input},
         {"handle", t.handle}, {"handleBorder", t.handleBorder},
+        {"overBg", t.overBg},
     };
     for (const auto &kv : tokens)
         s.replace("{" + kv.first + "}", kv.second.name());

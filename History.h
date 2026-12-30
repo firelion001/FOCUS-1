@@ -28,6 +28,7 @@ struct NameCount {
 bool open();                                                    // 程式啟動時開啟（沒有就建立）
 int  add(const Record &r);                                      // 新增一筆（沒給完成時間就填現在），回傳 id
 void remove(int id);                                            // 刪除一筆（取消完成時用）
+void removeMany(const QList<int> &ids);                         // 一次刪除多筆（歷史紀錄裡刪整天）
 QList<Record> all();                                            // 全部紀錄，新的在前
 QList<Record> byName(const QString &name);                      // 同一個任務的紀錄，舊的在前
 QList<NameCount> taskNames();                                   // 做過的任務名稱，最近用過的在前

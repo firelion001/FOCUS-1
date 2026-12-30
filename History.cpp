@@ -139,4 +139,16 @@ void clearAll() {
     q.exec("DELETE FROM records");
 }
 
+void removeMany(const QList<int> &ids) {
+    QSqlDatabase db = QSqlDatabase::database();
+    db.transaction();                                    // 一次刪完，中途出錯就全部不刪
+    QSqlQuery q;
+    q.prepare("DELETE FROM records WHERE id = ?");
+    for (int id : ids) {
+        q.addBindValue(id);
+        q.exec();
+    }
+    db.commit();
+}
+
 } // namespace History

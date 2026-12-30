@@ -9,13 +9,22 @@ class MiniTimer;
 class QPushButton;
 class QVBoxLayout;
 class QLabel;
+class QFrame;
 
 class MainWindow : public QWidget {
     Q_OBJECT
 public:
     explicit MainWindow(QWidget *parent = nullptr);
 
+protected:
+    bool eventFilter(QObject *obj, QEvent *ev) override;   // 任務清單的拖放
+
 private:
+    // ---- 調整順序 ----
+    QList<TaskItem *> tasks() const;       // 清單裡所有任務，由上到下
+    int  dropIndex(int y) const;           // 滑鼠在這個高度放開，會插到第幾個位置
+    void showDropLine(int index);          // 顯示橘色插入線
+    void moveTask(TaskItem *t, int index); // 把任務移到第 index 個位置
     TaskItem *createTask(const QString &name, int minutes, const QString &detail = QString(),
                          int difficulty = 2, int userEstimate = 0, int suggested = 0);
     void selectTask(TaskItem *t);
@@ -54,5 +63,7 @@ private:
     int m_themeMode = ThemeSystem;
     int m_langMode = LangSystem;
     QVBoxLayout *m_taskLayout;
+    QWidget *m_listHost;
+    QFrame *m_dropLine;                // 拖曳時顯示放下位置的橘線
     TaskItem *m_current = nullptr;
 };

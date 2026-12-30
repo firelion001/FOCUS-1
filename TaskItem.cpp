@@ -12,6 +12,12 @@
 #include <QPushButton>
 #include <QMenu>
 #include <QContextMenuEvent>
+#include <QMouseEvent>
+#include <QApplication>
+#include <QDrag>
+#include <QMimeData>
+#include <QLineEdit>
+#include <QPainter>
 
 static constexpr int MinMinutes = 1;
 static constexpr int MaxMinutes = 180;
@@ -39,6 +45,12 @@ TaskItem::TaskItem(const QString &name, const QString &detail, int minutes,
             emit reopenRequested(this);
         }
     });
+
+    // 拖曳把手：按住這裡（或這一列的空白處）上下拖，可以調整順序
+    m_handle = new QLabel("⋮⋮");
+    m_handle->setProperty("role", "caption");
+    m_handle->setFont(Style::monoFont(11, true));
+    m_handle->setCursor(Qt::OpenHandCursor);
 
     // 難度小標籤：困難用橘色，其他用灰色
     m_diffTag = new QLabel;
@@ -74,6 +86,8 @@ TaskItem::TaskItem(const QString &name, const QString &detail, int minutes,
     m_spin->setFixedWidth(56);
     m_spin->setFont(Style::monoFont(13));
     m_spin->setCursor(Qt::IBeamCursor);
+    // 數字框裡的輸入框預設會接收拖放的文字；關掉，任務拖到這上面時才會交給清單處理
+    if (auto edit = m_spin->findChild<QLineEdit *>()) edit->setAcceptDrops(false);
 
     m_result = new QLabel;
     m_result->setProperty("role", "caption");
@@ -94,6 +108,8 @@ TaskItem::TaskItem(const QString &name, const QString &detail, int minutes,
     });
 
     auto top = new QHBoxLayout;
+    top->addWidget(m_handle);
+    top->addSpacing(4);
     top->addWidget(m_check);
     top->addSpacing(6);
     top->addWidget(m_diffTag);
@@ -123,6 +139,7 @@ void TaskItem::retranslate() {
     m_diffTag->setText(TR(DiffKeys[m_difficulty - 1]));
     m_check->setToolTip(TR("checkTip"));
     m_deleteBtn->setToolTip(TR("deleteTip"));
+    m_handle->setToolTip(TR("dragTip"));
     m_spin->setToolTip(TR("spinTip"));
     if (isDone()) updateResult();
 }
@@ -185,11 +202,54 @@ void TaskItem::contextMenuEvent(QContextMenuEvent *e) {
     else
         menu.addAction(TR("markDone"), this, [this] { emit doneRequested(this); });
     menu.addSeparator();
+    menu.addAction(TR("moveUp"),   this, [this] { emit moveRequested(this, -1); });
+    menu.addAction(TR("moveDown"), this, [this] { emit moveRequested(this, +1); });
+    menu.addSeparator();
     menu.addAction(TR("deleteTask"), this, [this] { emit deleteRequested(this); });
     menu.exec(e->globalPos());
 }
 
+// ---- 點一下 = 選這項；按住拖曳 = 調整順序 ----
 void TaskItem::mousePressEvent(QMouseEvent *e) {
-    if (!isDone()) emit selected(this);
+    if (e->button() == Qt::LeftButton) {
+        m_pressed = true;
+        m_pressPos = e->position().toPoint();
+    }
     QWidget::mousePressEvent(e);
+}
+
+void TaskItem::mouseMoveEvent(QMouseEvent *e) {
+    if (!m_pressed || !(e->buttons() & Qt::LeftButton)) return QWidget::mouseMoveEvent(e);
+    // 移動距離太短當作手抖，不算拖曳
+    if ((e->position().toPoint() - m_pressPos).manhattanLength() < QApplication::startDragDistance())
+        return;
+    m_pressed = false;
+
+    // 拖曳時跟著滑鼠的是這一列的半透明截圖
+    const QPixmap shot = grab();
+    QPixmap ghost(shot.size());
+    ghost.setDevicePixelRatio(shot.devicePixelRatio());
+    ghost.fill(Qt::transparent);
+    {
+        QPainter p(&ghost);
+        p.setOpacity(0.75);
+        p.drawPixmap(0, 0, shot);
+    }
+
+    auto mime = new QMimeData;
+    mime->setData("application/x-focus1-task", QByteArray());   // 只用來辨認是任務在拖
+    auto drag = new QDrag(this);
+    drag->setMimeData(mime);
+    drag->setPixmap(ghost);
+    drag->setHotSpot(m_pressPos);
+    setCursor(Qt::ClosedHandCursor);
+    drag->exec(Qt::MoveAction);      // 放開之前會停在這裡，主視窗負責實際移動
+    setCursor(Qt::PointingHandCursor);
+}
+
+void TaskItem::mouseReleaseEvent(QMouseEvent *e) {
+    // 有按下、沒有拖曳 → 才是「點一下選這項」
+    if (m_pressed && e->button() == Qt::LeftButton && !isDone()) emit selected(this);
+    m_pressed = false;
+    QWidget::mouseReleaseEvent(e);
 }

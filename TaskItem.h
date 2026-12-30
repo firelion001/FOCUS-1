@@ -36,9 +36,12 @@ signals:
     void doneRequested(TaskItem *self);   // 勾選框框 → 請主視窗處理完成
     void reopenRequested(TaskItem *self); // 取消勾選 → 請主視窗處理取消完成
     void deleteRequested(TaskItem *self); // 按 ✕ 或右鍵「刪除任務」
+    void moveRequested(TaskItem *self, int delta);   // 右鍵「上移／下移」：-1 往上、+1 往下
 
 protected:
     void mousePressEvent(QMouseEvent *e) override;
+    void mouseMoveEvent(QMouseEvent *e) override;      // 拖曳超過一小段距離 → 開始拖曳排序
+    void mouseReleaseEvent(QMouseEvent *e) override;   // 沒有拖曳才算「點一下選這項」
     void contextMenuEvent(QContextMenuEvent *e) override;   // 右鍵選單
 
 private:
@@ -48,6 +51,9 @@ private:
     int m_userEstimate = 0;
     int m_suggested = 0;
     QLabel *m_diffTag;                // 名稱旁邊的難度小標籤
+    QLabel *m_handle;                 // 左邊的拖曳把手 ⋮⋮
+    QPoint m_pressPos;                // 按下滑鼠的位置（判斷是不是在拖曳）
+    bool m_pressed = false;
     QCheckBox *m_check;
     QSlider *m_slider;
     QSpinBox *m_spin;                 // 黑底數字框：可以直接打數字

@@ -34,6 +34,10 @@
 #include <QStandardItemModel>
 #include <QAbstractItemView>
 #include <QSignalBlocker>
+#include <QDragEnterEvent>
+#include <QDragMoveEvent>
+#include <QDropEvent>
+#include <QMimeData>
 #include <QProcess>
 #include <QProcessEnvironment>
 #include <QStandardItem>
@@ -117,10 +121,18 @@ MainWindow::MainWindow(QWidget *parent) : QWidget(parent) {
 
     // ---- 右邊：任務清單 ② ＋ NEW TASK ----
     auto listHost = new QWidget;
+    m_listHost = listHost;
     m_taskLayout = new QVBoxLayout(listHost);
     m_taskLayout->setContentsMargins(0, 0, 0, 0);
     m_taskLayout->setSpacing(14);
     m_taskLayout->addStretch();
+
+    // 拖曳排序：清單接受放下，橘色插入線直接疊在清單上（不放進 layout，任務才不會跳動）
+    listHost->setAcceptDrops(true);
+    listHost->installEventFilter(this);
+    m_dropLine = new QFrame(listHost);
+    m_dropLine->setObjectName("DropLine");
+    m_dropLine->hide();
 
     auto scroll = new QScrollArea;
     scroll->setWidget(listHost);
@@ -199,6 +211,11 @@ TaskItem *MainWindow::createTask(const QString &name, int minutes, const QString
     connect(t, &TaskItem::doneRequested, this, &MainWindow::completeTask);
     connect(t, &TaskItem::reopenRequested, this, &MainWindow::reopenTask);
     connect(t, &TaskItem::deleteRequested, this, &MainWindow::deleteTask);
+    connect(t, &TaskItem::moveRequested, this, [this](TaskItem *item, int delta) {
+        const int from = tasks().indexOf(item);
+        // 往下移一格 = 插到「下下一個」前面（moveTask 會扣掉自己原本的位置）
+        moveTask(item, delta > 0 ? from + 2 : from - 1);
+    });
     connect(t, &TaskItem::minutesChanged, this, [this, t](int m) {
         if (t != m_current) return;
         m_timer->setTarget(m * 60);     // 正在計時的那項改時間 → 立刻生效
@@ -293,6 +310,80 @@ void MainWindow::deleteTask(TaskItem *t) {
     t->deleteLater();
     if (wasCurrent) selectNextUndone();
     else updateButtons();
+}
+
+// ======================= 調整順序 =======================
+
+QList<TaskItem *> MainWindow::tasks() const {
+    QList<TaskItem *> list;
+    for (int i = 0; i < m_taskLayout->count(); ++i)
+        if (auto t = qobject_cast<TaskItem *>(m_taskLayout->itemAt(i)->widget()))
+            list << t;
+    return list;
+}
+
+// 看滑鼠在哪一個任務的上半部：上半部就插在它前面，都不是就放到最後
+int MainWindow::dropIndex(int y) const {
+    const QList<TaskItem *> list = tasks();
+    for (int i = 0; i < list.size(); ++i)
+        if (y < list[i]->geometry().center().y()) return i;
+    return list.size();
+}
+
+void MainWindow::showDropLine(int index) {
+    const QList<TaskItem *> list = tasks();
+    if (list.isEmpty()) return;
+    const int gap = m_taskLayout->spacing();
+    const int y = index < list.size() ? list[index]->geometry().top() - gap / 2
+                                      : list.last()->geometry().bottom() + gap / 2;
+    m_dropLine->setGeometry(4, y - 1, m_listHost->width() - 8, 3);
+    m_dropLine->raise();
+    m_dropLine->show();
+}
+
+// index 是「插到第幾個任務前面」（0 = 最上面、tasks().size() = 最下面）
+void MainWindow::moveTask(TaskItem *t, int index) {
+    const QList<TaskItem *> list = tasks();
+    const int from = list.indexOf(t);
+    if (from < 0) return;
+    index = qBound(0, index, int(list.size()));
+    if (index > from) --index;            // 先拿掉自己，後面的位置會往前一格
+    if (index == from) return;
+    m_taskLayout->removeWidget(t);
+    m_taskLayout->insertWidget(index, t); // 任務都在 stretch 前面，所以位置剛好對得上
+}
+
+bool MainWindow::eventFilter(QObject *obj, QEvent *ev) {
+    if (obj != m_listHost) return QWidget::eventFilter(obj, ev);
+
+    switch (ev->type()) {
+    case QEvent::DragEnter: {
+        auto e = static_cast<QDragEnterEvent *>(ev);
+        if (!e->mimeData()->hasFormat("application/x-focus1-task")) return false;
+        e->acceptProposedAction();
+        return true;
+    }
+    case QEvent::DragMove: {
+        auto e = static_cast<QDragMoveEvent *>(ev);
+        showDropLine(dropIndex(e->position().toPoint().y()));
+        e->acceptProposedAction();
+        return true;
+    }
+    case QEvent::DragLeave:
+        m_dropLine->hide();
+        return true;
+    case QEvent::Drop: {
+        auto e = static_cast<QDropEvent *>(ev);
+        m_dropLine->hide();
+        auto t = qobject_cast<TaskItem *>(e->source());   // 被拖的那一列
+        if (!t) return false;
+        moveTask(t, dropIndex(e->position().toPoint().y()));
+        e->acceptProposedAction();
+        return true;
+    }
+    default:
+        return QWidget::eventFilter(obj, ev);
+    }
 }
 
 // 自動跳到下一個還沒完成的任務
