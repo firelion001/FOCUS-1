@@ -1,0 +1,16 @@
+build*/
+.qtcreator/
+.qtc_clangd/
+*.user
+*.user.*
+debug/
+release/
+Makefile*
+.qmake.stash
+*.o
+moc_*
+qrc_*
+ui_*
+*.exe
+*.zip
+.DS_Store
