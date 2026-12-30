@@ -229,6 +229,10 @@ public:
         m_cap->setFont(Kit::font(9));
         m_value = new QLabel;
         m_value->setFont(Kit::font(13, true));
+        // 文字太長時自動換行，卡片高度跟著變，不會被切掉
+        m_cap->setWordWrap(true);
+        m_value->setWordWrap(true);
+        setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
         auto v = new QVBoxLayout(this);
         v->setContentsMargins(12, 9, 12, 9);
         v->setSpacing(2);

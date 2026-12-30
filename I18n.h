@@ -137,7 +137,7 @@ inline const QHash<QString, Row> &table() {
         {"smartSuggest", {"智慧建議", "Smart estimate", "Perkiraan pintar"}},
         {"howCalc",      {"怎麼算的", "How it's calculated", "Cara hitung"}},
         {"useSuggestShort", {"使用建議", "Use suggestion", "Menggunakan saran"}},
-        {"keepMineShort",{"維持我的", "Keep mine", "Mempertahankan perkiraan saya"}},
+        {"keepMineShort",{"維持我的", "Keep mine", "Mempertahankan perkiraan sebelumnya"}},
         {"general",      {"一般", "General", "Umum"}},
         {"appearanceSec",{"外觀", "Appearance", "Tampilan"}},
         {"dataSec",      {"資料", "Data", "Data"}},

@@ -35,6 +35,7 @@
 #include <QAbstractItemView>
 #include <QSignalBlocker>
 #include <QProcess>
+#include <QProcessEnvironment>
 #include <QStandardItem>
 #include <memory>
 #include <cmath>
@@ -666,7 +667,8 @@ void MainWindow::openSettings() {
 
     auto langLabel = Kit::label(QString(), nullptr, 11);
     auto langBox = new QComboBox;
-    langBox->setFixedWidth(200);
+    langBox->setMinimumWidth(200);
+    langBox->setSizeAdjustPolicy(QComboBox::AdjustToContents);   // 寬度跟著文字，不會被切掉
     langBox->addItem(QString());                          // 跟隨系統（文字在 refresh 裡設定）
     langBox->addItem(I18n::nativeName(I18n::Zh));
     langBox->addItem(I18n::nativeName(I18n::En));
@@ -678,7 +680,8 @@ void MainWindow::openSettings() {
     // 介面大小：在 Windows 的縮放之外再放大（例如 5K 螢幕設 100% 時字太小）
     auto sizeLabel = Kit::label(QString(), nullptr, 11);
     auto sizeBox = new QComboBox;
-    sizeBox->setFixedWidth(200);
+    sizeBox->setMinimumWidth(200);
+    sizeBox->setSizeAdjustPolicy(QComboBox::AdjustToContents);
     sizeBox->addItems({QString(), "125%", "150%", "200%"});
     const int savedScale = QSettings().value("uiScale", 0).toInt();
     sizeBox->setCurrentIndex(qBound(0, savedScale, 3));
@@ -689,9 +692,9 @@ void MainWindow::openSettings() {
     auto restartRow = new QWidget;
     auto rr = new QHBoxLayout(restartRow);
     rr->setContentsMargins(0, 6, 0, 0);
-    rr->addWidget(restartNote);
-    rr->addStretch();
-    rr->addWidget(restartBtn);
+    restartNote->setWordWrap(true);                       // 太長就換行，不會被切掉
+    rr->addWidget(restartNote, 1);
+    rr->addWidget(restartBtn, 0, Qt::AlignTop);
     restartRow->setVisible(false);                        // 改了大小才出現
     body->addWidget(restartRow);
     connect(sizeBox, &QComboBox::currentIndexChanged, &dlg, [&dlg, restartRow, savedScale](int i) {
@@ -701,7 +704,14 @@ void MainWindow::openSettings() {
     });
     connect(restartBtn, &QPushButton::clicked, &dlg, [] {
         // 重新開啟程式，新的介面大小在啟動時套用
-        QProcess::startDetached(QCoreApplication::applicationFilePath(), {});
+        // 注意：這次啟動時設過的 QT_SCALE_FACTOR 會被新程式繼承，
+        // 新程式就會以為是使用者自己設的而不換成新的大小 → 先把它從環境變數拿掉
+        QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+        env.remove("QT_SCALE_FACTOR");
+        QProcess proc;
+        proc.setProgram(QCoreApplication::applicationFilePath());
+        proc.setProcessEnvironment(env);
+        proc.startDetached();
         qApp->quit();
     });
 
