@@ -226,9 +226,9 @@ public:
         setCursor(Qt::PointingHandCursor);
         m_cap = new QLabel;
         m_cap->setObjectName("ChoiceCap");
-        m_cap->setFont(font(9));
+        m_cap->setFont(Kit::font(9));
         m_value = new QLabel;
-        m_value->setFont(font(13, true));
+        m_value->setFont(Kit::font(13, true));
         auto v = new QVBoxLayout(this);
         v->setContentsMargins(12, 9, 12, 9);
         v->setSpacing(2);
@@ -263,14 +263,14 @@ inline QFrame *line() {
 inline QLabel *label(const QString &text, const char *objectName, int pt, bool bold = false) {
     auto l = new QLabel(text);
     if (objectName) l->setObjectName(objectName);
-    l->setFont(font(pt, bold));
+    l->setFont(Kit::font(pt, bold));
     return l;
 }
 
 inline QPushButton *button(const QString &text, const char *objectName, int pt = 10) {
     auto b = new QPushButton(text);
     b->setObjectName(objectName);
-    b->setFont(font(pt));
+    b->setFont(Kit::font(pt));
     b->setCursor(Qt::PointingHandCursor);
     return b;
 }
@@ -287,7 +287,7 @@ inline Shell makeShell(QDialog &dlg, Glyph glyph, int width) {
     dlg.setWindowFlags(Qt::Dialog | Qt::FramelessWindowHint);   // 不要系統標題列
     dlg.setAttribute(Qt::WA_TranslucentBackground);              // 四角透明，只畫圓角卡片
     dlg.setFixedWidth(width);
-    dlg.setFont(font(10));
+    dlg.setFont(Kit::font(10));
 
     Shell s;
     s.card = new QFrame;
@@ -298,8 +298,8 @@ inline Shell makeShell(QDialog &dlg, Glyph glyph, int width) {
 
     s.icon = new QLabel;
     s.icon->setFixedSize(36, 36);
-    s.icon->setPixmap(circleIcon(glyph));
-    s.title = label(QString(), "KitTitle", 12, true);
+    s.icon->setPixmap(Kit::circleIcon(glyph));
+    s.title = Kit::label(QString(), "KitTitle", 12, true);
 
     auto head = new QHBoxLayout;
     head->setSpacing(12);
@@ -314,7 +314,7 @@ inline Shell makeShell(QDialog &dlg, Glyph glyph, int width) {
     s.body->addSpacing(18);
 
     s.card->installEventFilter(new DragMover(&dlg));
-    dlg.setStyleSheet(sheet());
+    dlg.setStyleSheet(Kit::sheet());
     return s;
 }
 
@@ -327,20 +327,20 @@ inline bool confirm(QWidget *parent, const QString &title, const QString &name,
     sh.title->setText(title);
 
     if (!name.isEmpty()) {
-        auto n = label(name, nullptr, 11);
+        auto n = Kit::label(name, nullptr, 11);
         n->setWordWrap(true);
         sh.body->addWidget(n);
         sh.body->addSpacing(4);
     }
-    auto noteLabel = label(note, "Note", 9);
+    auto noteLabel = Kit::label(note, "Note", 9);
     noteLabel->setWordWrap(true);
     sh.body->addWidget(noteLabel);
     sh.body->addSpacing(16);
-    sh.body->addWidget(line());
+    sh.body->addWidget(Kit::line());
     sh.body->addSpacing(14);
 
-    auto cancelBtn = button(TR("cancel"), "Ghost");
-    auto okBtn = button(okText, "Primary");
+    auto cancelBtn = Kit::button(TR("cancel"), "Ghost");
+    auto okBtn = Kit::button(okText, "Primary");
     cancelBtn->setDefault(true);
     QObject::connect(cancelBtn, &QPushButton::clicked, &dlg, &QDialog::reject);
     QObject::connect(okBtn, &QPushButton::clicked, &dlg, &QDialog::accept);
