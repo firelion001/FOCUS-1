@@ -1,7 +1,5 @@
 #include "History.h"
-#include <QSqlDatabase>
-#include <QDate>
-#include <QTime>
+#include <QtSql>
 
 // 示範資料：本學期 9 科、36 筆讀書紀錄
 // 每科至少 3 筆，每次時間、難度、超時程度都不同，用來展示歷史紀錄與智慧預估
@@ -82,20 +80,10 @@ void loadSampleData() {
     QSqlDatabase db = QSqlDatabase::database();
     db.transaction();                                    // 一次寫完比較快
     const QDate today = QDate::currentDate();
-    for (const Row &row : Rows) {
-        Record r;
-        r.name = QString::fromUtf8(row.name);
-        r.detail = QString::fromUtf8(row.detail);
-        r.difficulty = row.difficulty;
-        r.userEstimate = row.userMin * 60;
-        r.suggested = row.suggestedMin * 60;
-        r.estimate = row.estimateMin * 60;
-        r.actual = row.actualMin * 60;
+    for (const Row &r : Rows)
         // 日期依今天往前推，所以不管哪天打開，都像是最近三週的紀錄
-        r.finishedAt = QDateTime(today.addDays(-row.daysAgo), QTime(row.hour, row.minute));
-        r.sample = true;
-        add(r);
-    }
+        add({r.name, r.detail, r.difficulty, r.estimateMin * 60, r.userMin * 60, r.suggestedMin * 60, r.actualMin * 60,
+             QDateTime(today.addDays(-r.daysAgo), QTime(r.hour, r.minute)), true});
     db.commit();
 }
 

@@ -11,8 +11,6 @@ class HistoryDialog : public QDialog {
 public:
     explicit HistoryDialog(QWidget *parent = nullptr);
 
-    static QString durationText(int seconds);   // 秒數 → 「1 小時 05 分」這種文字
-
 private:
     void reload();
     void showMenu(const QPoint &pos);          // 右鍵選單：刪除這筆／這一天

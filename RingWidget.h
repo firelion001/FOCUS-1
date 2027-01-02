@@ -1,17 +1,16 @@
 #pragma once
 #include <QWidget>
 
-// 左邊的圓環計時器（圖上的 ①）：只負責畫
+// 左邊的圓環計時器：只負責畫，時間由外面告訴它
 class RingWidget : public QWidget {
-    Q_OBJECT
 public:
-    explicit RingWidget(QWidget *parent = nullptr);
+    RingWidget() { setMinimumSize(220, 220); }
 
-    void setTotal(int seconds);       // 預估總秒數
-    void setRemaining(int seconds);   // 剩餘秒數（負數 = 逾時）
-    void setEmpty(bool empty);        // 沒有任務：圓環變灰、顯示 --:--
-    void setBreak(bool on);           // 休息中：圓弧改成綠色
-    void setPulse(qreal p);           // 逾時呼吸燈亮度 0～1；-1 = 不呼吸
+    void setTotal(int seconds)     { m_total = qMax(1, seconds); update(); }   // 預估總秒數
+    void setRemaining(int seconds) { m_remaining = seconds; update(); }        // 剩餘秒數（負數 = 逾時）
+    void setEmpty(bool empty)      { m_empty = empty; update(); }              // 沒有任務：顯示 --:--
+    void setBreak(bool on)         { m_break = on; update(); }                 // 休息中：圓弧改成綠色
+    void setPulse(qreal p)         { m_pulse = p; update(); }                  // 呼吸燈亮度 0～1；-1 = 不呼吸
     QSize sizeHint() const override { return {260, 260}; }
 
 protected:

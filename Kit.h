@@ -1,115 +1,88 @@
 #pragma once
 #include "Style.h"
 #include "I18n.h"
-#include <QDialog>
-#include <QFrame>
-#include <QLabel>
-#include <QPushButton>
-#include <QAbstractButton>
-#include <QVBoxLayout>
-#include <QHBoxLayout>
-#include <QPainter>
-#include <QPainterPath>
-#include <QPixmap>
-#include <QMouseEvent>
-#include <QGuiApplication>
-#include <QStyle>
 #include <functional>
 
-// 新增、設定、刪除確認三個視窗共用的外觀元件
-// 無邊框圓角卡片 + 左上角橘色圓圈圖示 + 統一的按鈕與欄位樣式
+// 各個視窗共用的外觀元件：無邊框圓角卡片、橘色圓圈圖示、統一的按鈕與欄位
 namespace Kit {
 
-// ---------- 字型：透明視窗上關掉「次像素反鋸齒」，字才不會有彩色毛邊 ----------
+// 透明視窗上關掉「次像素反鋸齒」，字才不會有彩色毛邊
 inline QFont font(int pt, bool bold = false) {
     QFont f = Style::monoFont(pt, bold);
     f.setStyleStrategy(QFont::StyleStrategy(QFont::PreferAntialias | QFont::NoSubpixelAntialias));
     return f;
 }
 
-// 用電腦上「最高」的縮放比例來畫圖示：5K / Retina 螢幕上也會很銳利
-inline qreal bestDpr() { return qMax<qreal>(1.0, qGuiApp->devicePixelRatio()); }
+// ---------- 左上角的橘色圓圈圖示（用程式畫，任何解析度都清楚）----------
+enum class Glyph { Plus, Gear, Trash, Users, Exit };
 
-// ---------- 左上角的橘色圓圈圖示（全部用程式畫，任何解析度都清楚）----------
-enum class Glyph { Plus, Gear, Trash, Users, Exit, Hand };
-
-inline QPixmap circleIcon(Glyph g, qreal dpr = bestDpr()) {
+inline QPixmap circleIcon(Glyph g) {
     const Style::Theme &t = Style::current();
+    const qreal dpr = qMax<qreal>(1.0, qGuiApp->devicePixelRatio());   // 用最高的縮放比例畫，5K 也銳利
     QPixmap pm(QSize(36, 36) * dpr);
     pm.setDevicePixelRatio(dpr);
     pm.fill(Qt::transparent);
+
     QPainter p(&pm);
     p.setRenderHint(QPainter::Antialiasing);
     p.setPen(Qt::NoPen);
     p.setBrush(t.overBg);
     p.drawEllipse(QRectF(0, 0, 36, 36));
     p.setBrush(Qt::NoBrush);
-    p.setPen(QPen(t.accent, 1.7, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+
+    auto pen = [&](qreal width, Qt::PenCapStyle cap = Qt::RoundCap) {
+        p.setPen(QPen(t.accent, width, Qt::SolidLine, cap, Qt::RoundJoin));
+    };
+    auto line = [&](qreal x1, qreal y1, qreal x2, qreal y2) { p.drawLine(QPointF(x1, y1), QPointF(x2, y2)); };
+    pen(1.7);
 
     switch (g) {
     case Glyph::Plus:
-        p.setPen(QPen(t.accent, 2.0, Qt::SolidLine, Qt::RoundCap));
-        p.drawLine(QPointF(18, 11.5), QPointF(18, 24.5));
-        p.drawLine(QPointF(11.5, 18), QPointF(24.5, 18));
+        pen(2.0);
+        line(18, 11.5, 18, 24.5);
+        line(11.5, 18, 24.5, 18);
         break;
-    case Glyph::Gear: {
+    case Glyph::Gear:
         p.drawEllipse(QPointF(18, 18), 5.6, 5.6);              // 外圈
         p.drawEllipse(QPointF(18, 18), 2.2, 2.2);              // 中心孔
-        p.setPen(QPen(t.accent, 2.6, Qt::SolidLine, Qt::FlatCap));
+        pen(2.6, Qt::FlatCap);
         p.translate(18, 18);
         for (int i = 0; i < 8; ++i) {                          // 8 個齒
-            p.drawLine(QPointF(0, -6.2), QPointF(0, -8.6));
+            line(0, -6.2, 0, -8.6);
             p.rotate(45);
         }
         break;
-    }
-    case Glyph::Users: {                                       // 兩個人：共讀房間
+    case Glyph::Users:                                         // 兩個人
         p.drawEllipse(QPointF(15.5, 14), 3.2, 3.2);
-        p.drawArc(QRectF(9.5, 19, 12, 10), 0 * 16, 180 * 16);
+        p.drawArc(QRectF(9.5, 19, 12, 10), 0, 180 * 16);
         p.drawEllipse(QPointF(22.5, 15), 2.6, 2.6);
-        p.drawArc(QRectF(19, 19.5, 9, 8), 0 * 16, 180 * 16);
+        p.drawArc(QRectF(19, 19.5, 9, 8), 0, 180 * 16);
         break;
-    }
-    case Glyph::Exit: {                                        // 門＋箭頭：離開房間
+    case Glyph::Exit:                                          // 門＋箭頭
         p.drawRoundedRect(QRectF(11, 11, 9, 14), 1.2, 1.2);
-        p.drawLine(QPointF(17, 18), QPointF(26, 18));
-        p.drawLine(QPointF(23, 15), QPointF(26, 18));
-        p.drawLine(QPointF(23, 21), QPointF(26, 18));
+        line(17, 18, 26, 18);
+        line(23, 15, 26, 18);
+        line(23, 21, 26, 18);
         break;
-    }
-    case Glyph::Hand: {                                        // 鈴鐺：被提醒
-        QPainterPath bell;
-        bell.moveTo(12, 23);
-        bell.cubicTo(13.5, 21, 13, 14, 18, 13);
-        bell.cubicTo(23, 14, 22.5, 21, 24, 23);
-        bell.closeSubpath();
-        p.drawPath(bell);
-        p.drawLine(QPointF(16.5, 25.5), QPointF(19.5, 25.5));
-        p.drawLine(QPointF(18, 11), QPointF(18, 13));
+    case Glyph::Trash:
+        line(11, 12.5, 25, 12.5);                              // 蓋子
+        p.drawPolyline(QPolygonF{{15.5, 12.5}, {15.5, 10}, {20.5, 10}, {20.5, 12.5}});   // 提把
+        p.drawRoundedRect(QRectF(12.8, 14.5, 10.4, 11.5), 1.5, 1.5);                     // 桶身
+        line(16.3, 17.5, 16.3, 23);
+        line(19.7, 17.5, 19.7, 23);
         break;
-    }
-    case Glyph::Trash: {
-        p.drawLine(QPointF(11, 12.5), QPointF(25, 12.5));      // 蓋子
-        const QPointF handle[] = {{15.5, 12.5}, {15.5, 10}, {20.5, 10}, {20.5, 12.5}};
-        p.drawPolyline(handle, 4);                             // 提把
-        p.drawRoundedRect(QRectF(12.8, 14.5, 10.4, 11.5), 1.5, 1.5);   // 桶身
-        p.drawLine(QPointF(16.3, 17.5), QPointF(16.3, 23));
-        p.drawLine(QPointF(19.7, 17.5), QPointF(19.7, 23));
-        break;
-    }
     }
     return pm;
 }
 
-// ---------- 共用 QSS：{名稱} 會換成目前主題的顏色 ----------
+// ---------- 視窗的 QSS ----------
 // 每個按鈕規則都把寬高上下限寫清楚，才不會被主視窗的 QPushButton 規則（固定 48px）影響
 inline QString sheet() {
-    const Style::Theme &t = Style::current();
-    QString s = R"(
+    return Style::fill(R"(
 QDialog { background:transparent; }
 QFrame#KitCard { background:{panel}; border:1px solid {panelBorder}; border-radius:14px; }
 QLabel { color:{text}; background:transparent; border:none; }
-QLabel#Field, QLabel#Note, QLabel#ChoiceCap { color:{label}; }
+QLabel#Field, QLabel#Note { color:{label}; }
 QLabel#Section, QLabel#BigNumber { color:{accent}; }
 QLabel#Footer { color:{textDone}; }
 QFrame#KitLine { background:{panelBorder}; border:none; min-height:1px; max-height:1px; }
@@ -160,20 +133,15 @@ QLineEdit#CodeBox {
 }
 QLineEdit#CodeBox:focus, QLineEdit#CodeBox[error="true"] { border-color:{accent}; }
 QLabel#BigCode { background:{lcd}; color:{lcdText}; border:1px solid {lcdBorder}; border-radius:6px; padding:6px 0; }
-QLabel#Error { color:{accent}; }
+QLabel#Note[error="true"] { color:{accent}; }
 
 QPushButton#Link { background:transparent; border:none; color:{label}; padding:0; }
 QPushButton#Link:hover { color:{accent}; }
 
-QPushButton#Ghost {
-    background:transparent; color:{text}; border:1px solid {controlBorder}; border-radius:6px;
-    padding:0 18px; min-height:32px; max-height:32px;
-}
+QPushButton#Ghost, QPushButton#Primary { border-radius:6px; padding:0 18px; min-height:32px; max-height:32px; }
+QPushButton#Ghost { background:transparent; color:{text}; border:1px solid {controlBorder}; }
 QPushButton#Ghost:hover { background:{controlHover}; }
-QPushButton#Primary {
-    background:{accent}; color:#FFFFFF; border:none; border-radius:6px;
-    padding:0 18px; min-height:32px; max-height:32px;
-}
+QPushButton#Primary { background:{accent}; color:#FFFFFF; border:none; }
 QPushButton#Primary:hover { background:#F06A3F; }
 QPushButton#Primary:disabled { background:{track}; color:{textDone}; }
 QPushButton#Danger {
@@ -185,55 +153,34 @@ QPushButton#Danger:hover { background:{overBg}; }
 QFrame#SuggestBox { background:{control}; border:1px solid {panelBorder}; border-radius:10px; }
 QFrame#Choice { background:transparent; border:1px solid {controlBorder}; border-radius:8px; }
 QFrame#Choice[selected="true"] { background:{overBg}; border:1px solid {accent}; }
-)";
-    const QList<QPair<QString, QColor>> tokens = {
-        {"panelBorder", t.panelBorder}, {"panel", t.panel}, {"text", t.text}, {"label", t.label},
-        {"accent", t.accent}, {"textDone", t.textDone}, {"input", t.input},
-        {"controlBorder", t.controlBorder}, {"controlHover", t.controlHover}, {"control", t.control},
-        {"lcdBorder", t.lcdBorder}, {"lcdText", t.lcdText}, {"lcd", t.lcd},
-        {"track", t.track}, {"overBg", t.overBg},
-    };
-    for (const auto &kv : tokens) s.replace("{" + kv.first + "}", kv.second.name());
-    return s;
+)");
 }
 
-// ---------- 無邊框視窗：按住卡片空白處可以拖曳 ----------
+// ---------- 無邊框視窗：按住空白處可以拖曳 ----------
 class DragMover : public QObject {
 public:
     explicit DragMover(QWidget *win) : QObject(win), m_win(win) {}
 protected:
     bool eventFilter(QObject *o, QEvent *e) override {
-        auto me = static_cast<QMouseEvent *>(e);
-        switch (e->type()) {
-        case QEvent::MouseButtonPress:
-            if (me->button() == Qt::LeftButton) {
-                m_dragging = true;
-                m_offset = me->globalPosition().toPoint() - m_win->frameGeometry().topLeft();
-            }
-            break;
-        case QEvent::MouseMove:
-            if (m_dragging && (me->buttons() & Qt::LeftButton))
-                m_win->move(me->globalPosition().toPoint() - m_offset);
-            break;
-        case QEvent::MouseButtonRelease:
-            m_dragging = false;
-            break;
-        default:
-            break;
+        if (e->type() == QEvent::MouseButtonPress || e->type() == QEvent::MouseMove) {
+            auto me = static_cast<QMouseEvent *>(e);
+            const QPoint mouse = me->globalPosition().toPoint();
+            if (e->type() == QEvent::MouseButtonPress) m_offset = mouse - m_win->pos();   // 記住滑鼠離左上角多遠
+            else if (me->buttons() & Qt::LeftButton)   m_win->move(mouse - m_offset);
         }
         return QObject::eventFilter(o, e);
     }
 private:
     QWidget *m_win;
     QPoint m_offset;
-    bool m_dragging = false;
 };
 
-// ---------- 開關（toggle）：比勾選框更像設定頁 ----------
+// ---------- 開關（toggle）----------
 class Toggle : public QAbstractButton {
 public:
-    explicit Toggle(QWidget *parent = nullptr) : QAbstractButton(parent) {
+    explicit Toggle(bool on) {
         setCheckable(true);
+        setChecked(on);
         setCursor(Qt::PointingHandCursor);
         setFixedSize(40, 22);
     }
@@ -242,68 +189,25 @@ protected:
         const Style::Theme &t = Style::current();
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
-        const QRectF r(1, 1, width() - 2, height() - 2);
         p.setPen(Qt::NoPen);
         p.setBrush(isChecked() ? t.accent : t.controlBorder);
-        p.drawRoundedRect(r, r.height() / 2, r.height() / 2);
-        const qreal d = r.height() - 4;
-        const qreal x = isChecked() ? r.right() - 2 - d : r.left() + 2;
-        p.setBrush(QColor("#FFFFFF"));
-        p.drawEllipse(QRectF(x, r.top() + 2, d, d));
+        p.drawRoundedRect(QRectF(1, 1, 38, 20), 10, 10);
+        p.setBrush(Qt::white);
+        p.drawEllipse(QRectF(isChecked() ? 21 : 3, 3, 16, 16));
     }
 };
 
-// ---------- 選擇卡片：上面小字說明、下面大字數值，選中時橘框 ----------
-class ChoiceCard : public QFrame {
-public:
-    explicit ChoiceCard(QWidget *parent = nullptr) : QFrame(parent) {
-        setObjectName("Choice");
-        setAttribute(Qt::WA_StyledBackground);
-        setCursor(Qt::PointingHandCursor);
-        m_cap = new QLabel;
-        m_cap->setObjectName("ChoiceCap");
-        m_cap->setFont(Kit::font(9));
-        m_value = new QLabel;
-        m_value->setFont(Kit::font(13, true));
-        // 文字太長時自動換行，卡片高度跟著變，不會被切掉
-        m_cap->setWordWrap(true);
-        m_value->setWordWrap(true);
-        setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
-        auto v = new QVBoxLayout(this);
-        v->setContentsMargins(12, 9, 12, 9);
-        v->setSpacing(2);
-        v->addWidget(m_cap);
-        v->addWidget(m_value);
-    }
-    void setCaption(const QString &s) { m_cap->setText(s); }
-    void setValue(const QString &s)   { m_value->setText(s); }
-    void setSelected(bool on) {
-        setProperty("selected", on);
-        style()->unpolish(this);
-        style()->polish(this);
-    }
-    std::function<void()> onClick;
-protected:
-    void mousePressEvent(QMouseEvent *e) override {
-        if (e->button() == Qt::LeftButton && onClick) onClick();
-    }
-private:
-    QLabel *m_cap;
-    QLabel *m_value;
-};
-
-// ---------- 小工具 ----------
-inline QFrame *line() {
-    auto f = new QFrame;
-    f->setObjectName("KitLine");
-    f->setFixedHeight(1);
-    return f;
-}
-
+// ---------- 小工具：一行做出設定好的元件 ----------
 inline QLabel *label(const QString &text, const char *objectName, int pt, bool bold = false) {
     auto l = new QLabel(text);
-    if (objectName) l->setObjectName(objectName);
+    l->setObjectName(objectName);
     l->setFont(Kit::font(pt, bold));
+    return l;
+}
+
+inline QLabel *wrapLabel(const QString &text, const char *objectName, int pt) {   // 太長會自動換行
+    auto l = label(text, objectName, pt);
+    l->setWordWrap(true);
     return l;
 }
 
@@ -315,31 +219,76 @@ inline QPushButton *button(const QString &text, const char *objectName, int pt =
     return b;
 }
 
+inline QFrame *line() {
+    auto f = new QFrame;
+    f->setObjectName("KitLine");
+    f->setFixedHeight(1);
+    return f;
+}
+
+// 連在一起的分段按鈕（難度、主題、建立／加入），只能選一個；id 從 firstId 開始
+inline QButtonGroup *segments(QVBoxLayout *body, const QStringList &texts, int firstId, int selected) {
+    auto group = new QButtonGroup(body);
+    auto row = new QHBoxLayout;
+    row->setSpacing(0);
+    for (int i = 0; i < texts.size(); ++i) {
+        auto b = button(texts[i], "Seg");
+        b->setCheckable(true);
+        b->setProperty("pos", i == 0 ? "first" : i == texts.size() - 1 ? "last" : "mid");
+        group->addButton(b, firstId + i);
+        row->addWidget(b, 1);
+    }
+    group->button(selected)->setChecked(true);
+    body->addLayout(row);
+    return group;
+}
+
+// 視窗底部：分隔線，左邊可放說明文字，右邊放按鈕
+inline void footer(QVBoxLayout *body, int above, int below, const QList<QPushButton *> &buttons, QWidget *left = nullptr) {
+    body->addSpacing(above);
+    body->addWidget(line());
+    body->addSpacing(below);
+    auto row = new QHBoxLayout;
+    row->setSpacing(8);
+    if (left) row->addWidget(left);
+    row->addStretch();
+    for (auto b : buttons) row->addWidget(b);
+    body->addLayout(row);
+}
+
+// 「取消」＋「確定」兩顆按鈕的底部
+struct OkCancel { QPushButton *cancel, *ok; };
+inline OkCancel okCancel(QDialog &dlg, QVBoxLayout *body, int above, int below, const QString &okText) {
+    OkCancel b{button(TR("cancel"), "Ghost"), button(okText, "Primary")};
+    b.ok->setDefault(true);
+    QObject::connect(b.cancel, &QPushButton::clicked, &dlg, &QDialog::reject);
+    footer(body, above, below, {b.cancel, b.ok});
+    return b;
+}
+
 // ---------- 視窗外殼：無邊框 + 圓角卡片 + 圖示 + 標題 ----------
 struct Shell {
-    QFrame *card;
     QVBoxLayout *body;   // 標題下面的內容放這裡
-    QLabel *icon;
-    QLabel *title;
+    QLabel *icon, *title;
 };
 
-inline Shell makeShell(QDialog &dlg, Glyph glyph, int width) {
+inline Shell makeShell(QDialog &dlg, Glyph glyph, int width, const QString &title) {
     dlg.setWindowFlags(Qt::Dialog | Qt::FramelessWindowHint);   // 不要系統標題列
     dlg.setAttribute(Qt::WA_TranslucentBackground);              // 四角透明，只畫圓角卡片
     dlg.setFixedWidth(width);
     dlg.setFont(Kit::font(10));
+    dlg.setStyleSheet(Kit::sheet());
 
-    Shell s;
-    s.card = new QFrame;
-    s.card->setObjectName("KitCard");
+    auto card = new QFrame;
+    card->setObjectName("KitCard");
+    card->installEventFilter(new DragMover(&dlg));
     auto outer = new QVBoxLayout(&dlg);
     outer->setContentsMargins(0, 0, 0, 0);
-    outer->addWidget(s.card);
+    outer->addWidget(card);
 
-    s.icon = new QLabel;
+    Shell s{new QVBoxLayout(card), new QLabel, label(title, "KitTitle", 12, true)};
     s.icon->setFixedSize(36, 36);
-    s.icon->setPixmap(Kit::circleIcon(glyph));
-    s.title = Kit::label(QString(), "KitTitle", 12, true);
+    s.icon->setPixmap(circleIcon(glyph));
 
     auto head = new QHBoxLayout;
     head->setSpacing(12);
@@ -347,50 +296,27 @@ inline Shell makeShell(QDialog &dlg, Glyph glyph, int width) {
     head->addWidget(s.title);
     head->addStretch();
 
-    s.body = new QVBoxLayout(s.card);
     s.body->setContentsMargins(22, 20, 22, 18);
     s.body->setSpacing(0);
     s.body->addLayout(head);
     s.body->addSpacing(18);
-
-    s.card->installEventFilter(new DragMover(&dlg));
-    dlg.setStyleSheet(Kit::sheet());
     return s;
 }
 
-// ---------- 確認視窗（刪除任務、清除紀錄共用）----------
+// ---------- 確認視窗（刪除任務、刪除紀錄、清除紀錄、離開房間共用）----------
 // 按 Enter 或 Esc 都是「取消」，要用滑鼠按確定才會執行，避免誤刪
 inline bool confirm(QWidget *parent, const QString &title, const QString &name,
                     const QString &note, const QString &okText, Glyph glyph = Glyph::Trash) {
     QDialog dlg(parent);
-    Shell sh = makeShell(dlg, glyph, 360);
-    sh.title->setText(title);
-
+    QVBoxLayout *body = makeShell(dlg, glyph, 360, title).body;
     if (!name.isEmpty()) {
-        auto n = Kit::label(name, nullptr, 11);
-        n->setWordWrap(true);
-        sh.body->addWidget(n);
-        sh.body->addSpacing(4);
+        body->addWidget(wrapLabel(name, "", 11));
+        body->addSpacing(4);
     }
-    auto noteLabel = Kit::label(note, "Note", 9);
-    noteLabel->setWordWrap(true);
-    sh.body->addWidget(noteLabel);
-    sh.body->addSpacing(16);
-    sh.body->addWidget(Kit::line());
-    sh.body->addSpacing(14);
-
-    auto cancelBtn = Kit::button(TR("cancel"), "Ghost");
-    auto okBtn = Kit::button(okText, "Primary");
-    cancelBtn->setDefault(true);
-    QObject::connect(cancelBtn, &QPushButton::clicked, &dlg, &QDialog::reject);
-    QObject::connect(okBtn, &QPushButton::clicked, &dlg, &QDialog::accept);
-    auto row = new QHBoxLayout;
-    row->setSpacing(8);
-    row->addStretch();
-    row->addWidget(cancelBtn);
-    row->addWidget(okBtn);
-    sh.body->addLayout(row);
-
+    body->addWidget(wrapLabel(note, "Note", 9));
+    auto b = okCancel(dlg, body, 16, 14, okText);
+    b.cancel->setDefault(true);
+    QObject::connect(b.ok, &QPushButton::clicked, &dlg, &QDialog::accept);
     return dlg.exec() == QDialog::Accepted;
 }
 

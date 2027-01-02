@@ -1,19 +1,5 @@
 #include "HistoryDialog.h"
 #include "History.h"
-#include "I18n.h"
-#include "Style.h"
-#include <QTreeWidget>
-#include <QHeaderView>
-#include <QLabel>
-#include <QPushButton>
-#include <QVBoxLayout>
-#include <QHBoxLayout>
-#include <QLocale>
-#include <QMap>
-#include <iterator>
-#include <QMenu>
-#include <QShortcut>
-#include <QSet>
 #include "Kit.h"
 
 // 每一列記住自己是什麼：紀錄列存 id，日期列存日期
@@ -29,13 +15,12 @@ static QLocale uiLocale() {
     }
 }
 
-QString HistoryDialog::durationText(int seconds) {
-    const int h = seconds / 3600;
-    const int m = (seconds % 3600) / 60;
-    const int s = seconds % 60;
+// 秒數 → 「1 小時 05 分」這種文字
+static QString durationText(int seconds) {
+    const int h = seconds / 3600, m = (seconds % 3600) / 60;
     if (h > 0) return TR("durHM").arg(h).arg(m, 2, 10, QChar('0'));
     if (m > 0) return TR("durM").arg(m);
-    return TR("durS").arg(s);      // 不到 1 分鐘就顯示秒
+    return TR("durS").arg(seconds);      // 不到 1 分鐘就顯示秒
 }
 
 HistoryDialog::HistoryDialog(QWidget *parent) : QDialog(parent) {
@@ -44,9 +29,7 @@ HistoryDialog::HistoryDialog(QWidget *parent) : QDialog(parent) {
     resize(620, 520);
 
     m_tree = new QTreeWidget;
-    m_tree->setColumnCount(5);
     m_tree->setHeaderLabels({TR("colTask"), TR("colDiff"), TR("colActual"), TR("colEstimate"), TR("colTime")});
-    m_tree->setRootIsDecorated(true);
     m_tree->setUniformRowHeights(true);
     m_tree->setSelectionMode(QAbstractItemView::SingleSelection);   // 選起來可以按 Delete 刪除
     m_tree->setToolTip(TR("historyTip"));
@@ -103,7 +86,7 @@ void HistoryDialog::reload() {
         return;
     }
 
-    // 依日期分組（QMap 會自動照日期排序，這裡再反過來讓最新的在上面）
+    // 依日期分組（QMap 會自動照日期排序）
     QMap<QDate, QList<History::Record>> byDay;
     for (const auto &r : records)
         byDay[r.finishedAt.date()] << r;
@@ -113,44 +96,36 @@ void HistoryDialog::reload() {
     dayFont.setBold(true);
 
     int grandTotal = 0;
-    for (auto it = byDay.end(); it != byDay.begin();) {
-        --it;
-        const QDate day = it.key();
+    while (!byDay.isEmpty()) {
+        const QDate day = byDay.lastKey();               // 最新的一天先放
+        const QList<History::Record> list = byDay.take(day);
+        auto dayItem = new QTreeWidgetItem(m_tree);
+
         int dayTotal = 0;
-        for (const auto &r : it.value()) dayTotal += r.actual;
+        for (const auto &r : list) {
+            dayTotal += r.actual;
+            auto item = new QTreeWidgetItem(dayItem, {r.displayName(), I18n::difficulty(r.difficulty), durationText(r.actual),
+                                                      durationText(r.estimate), r.finishedAt.toString("HH:mm")});
+            item->setData(0, RoleId, r.id);
+            if (r.actual > r.estimate) item->setForeground(2, Style::current().accent);   // 超過預估標成橘色
+        }
         grandTotal += dayTotal;
 
         // 每天一列：日期（星期）＋ 當天總共多久＋ 幾個任務
-        QString dayText = loc.toString(day, "yyyy/MM/dd (ddd)");
-        if (day == QDate::currentDate()) dayText += "  " + TR("today");
-        auto dayItem = new QTreeWidgetItem(m_tree);
+        const bool today = (day == QDate::currentDate());
         dayItem->setData(0, RoleDay, day);
-        dayItem->setText(0, dayText);
+        dayItem->setText(0, loc.toString(day, "yyyy/MM/dd (ddd)") + (today ? "  " + TR("today") : ""));
         dayItem->setText(2, durationText(dayTotal));
-        dayItem->setText(3, TR("taskCount").arg(it.value().size()));
+        dayItem->setText(3, TR("taskCount").arg(list.size()));
         for (int c = 0; c < 5; ++c) dayItem->setFont(c, dayFont);
         dayItem->setForeground(2, Style::current().accent);
 
-        // 當天每一筆任務
-        for (const auto &r : it.value()) {
-            auto item = new QTreeWidgetItem(dayItem);
-            item->setData(0, RoleId, r.id);
-            item->setText(0, r.detail.isEmpty() ? r.name : r.name + " · " + r.detail);
-            static const char *DiffKeys[] = {"diffEasy", "diffNormal", "diffHard"};
-            item->setText(1, TR(DiffKeys[qBound(1, r.difficulty, 3) - 1]));
-            item->setText(2, durationText(r.actual));
-            item->setText(3, durationText(r.estimate));
-            item->setText(4, loc.toString(r.finishedAt.time(), "HH:mm"));
-            // 超過預估的實際時間標成橘色
-            if (r.actual > r.estimate)
-                item->setForeground(2, Style::current().accent);
-        }
         // 第一次打開：只展開今天和最近一天；之後重新整理：維持原本展開的狀態
-        dayItem->setExpanded(firstTime ? (day == QDate::currentDate() || it == std::prev(byDay.end()))
-                                       : expanded.contains(day));
+        const bool latest = (m_tree->topLevelItemCount() == 1);
+        dayItem->setExpanded(firstTime ? today || latest : expanded.contains(day));
     }
 
-    m_summary->setText(TR("historySummary").arg(byDay.size()).arg(durationText(grandTotal)));
+    m_summary->setText(TR("historySummary").arg(m_tree->topLevelItemCount()).arg(durationText(grandTotal)));
 }
 
 // ======================= 刪除 =======================
@@ -189,6 +164,6 @@ void HistoryDialog::deleteItem(QTreeWidgetItem *item) {
     if (ids.isEmpty()) return;
     if (!Kit::confirm(this, title, name, note, TR("delete"))) return;
 
-    History::removeMany(ids);
+    History::remove(ids);
     reload();
 }

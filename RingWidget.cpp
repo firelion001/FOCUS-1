@@ -1,16 +1,5 @@
 #include "RingWidget.h"
 #include "Style.h"
-#include <QPainter>
-
-RingWidget::RingWidget(QWidget *parent) : QWidget(parent) {
-    setMinimumSize(220, 220);
-}
-
-void RingWidget::setTotal(int s)     { m_total = qMax(1, s); update(); }
-void RingWidget::setRemaining(int s) { m_remaining = s;      update(); }
-void RingWidget::setEmpty(bool e)    { m_empty = e;          update(); }
-void RingWidget::setBreak(bool on)    { m_break = on;         update(); }
-void RingWidget::setPulse(qreal p)   { m_pulse = p;          update(); }
 
 void RingWidget::paintEvent(QPaintEvent *) {
     const Style::Theme &t = Style::current();   // 每次重畫都拿目前主題的顏色
@@ -61,11 +50,6 @@ void RingWidget::paintEvent(QPaintEvent *) {
     p.setBrush(t.lcd);
     p.drawRoundedRect(lcd, 5, 5);
 
-    const int s = qAbs(m_remaining);
-    const QString text = m_empty ? QString("--:--") : QString("%1%2:%3")
-                             .arg(over ? "+" : "")
-                             .arg(s / 60, 2, 10, QChar('0'))
-                             .arg(s % 60, 2, 10, QChar('0'));
     QFont f = Style::monoFont(10);
     f.setPixelSize(over ? 22 : 26);
     p.setFont(f);
@@ -73,5 +57,5 @@ void RingWidget::paintEvent(QPaintEvent *) {
     QColor numColor = over ? t.accent : t.lcdText;
     if (over && m_pulse >= 0) numColor = Style::mix(t.lcd, t.over, 0.4 + 0.6 * m_pulse);
     p.setPen(numColor);
-    p.drawText(lcd, Qt::AlignCenter, text);
+    p.drawText(lcd, Qt::AlignCenter, m_empty ? "--:--" : Style::clock(m_remaining));
 }

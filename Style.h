@@ -1,11 +1,5 @@
 #pragma once
-#include <QColor>
-#include <QFont>
-#include <QPalette>
-#include <QString>
-#include <QStringList>
-#include <QList>
-#include <QPair>
+#include <QtWidgets>
 
 // 所有顏色、字型、QSS 集中在這裡
 // 淺色／深色各一組 Theme，切換時整個程式重新套用 sheet() 與 palette()
@@ -90,10 +84,45 @@ inline QPalette palette() {
     return p;
 }
 
-// QSS 範本：{名稱} 會換成目前主題的顏色
-inline QString sheet() {
+// 把 QSS 裡的 {名稱} 換成目前主題的顏色
+inline QString fill(QString qss) {
     const Theme &t = current();
-    QString s = R"(
+    const QList<QPair<QString, QColor>> colors = {
+        {"outer", t.outer}, {"panel", t.panel}, {"panelBorder", t.panelBorder}, {"track", t.track},
+        {"accent", t.accent}, {"overBg", t.overBg}, {"label", t.label}, {"text", t.text}, {"textDone", t.textDone},
+        {"lcd", t.lcd}, {"lcdText", t.lcdText}, {"lcdBorder", t.lcdBorder}, {"input", t.input},
+        {"control", t.control}, {"controlBorder", t.controlBorder}, {"controlHover", t.controlHover},
+        {"handle", t.handle}, {"handleBorder", t.handleBorder},
+    };
+    for (const auto &c : colors) qss.replace("{" + c.first + "}", c.second.name());
+    return qss;
+}
+
+// 改 QSS 用的屬性（例如 [active="true"]），改完要重新套用樣式才看得到
+inline void setProp(QWidget *w, const char *name, const QVariant &value) {
+    if (w->property(name) == value) return;
+    w->setProperty(name, value);
+    w->style()->unpolish(w);
+    w->style()->polish(w);
+}
+
+// 秒數 → "18:42"，逾時 → "+03:12"
+inline QString clock(int seconds) {
+    const int s = qAbs(seconds);
+    return QString("%1%2:%3").arg(seconds < 0 ? "+" : "")
+        .arg(s / 60, 2, 10, QChar('0')).arg(s % 60, 2, 10, QChar('0'));
+}
+
+// 共讀房間的狀態顏色：專注綠、逾時橘、其他灰
+inline QColor stateColor(bool online, const QString &state) {
+    if (!online) return current().textDone;
+    if (state == "over") return current().accent;
+    return state == "focus" ? focusGreen() : current().controlBorder;
+}
+
+// 主畫面的 QSS
+inline QString sheet() {
+    return fill(R"(
 QWidget#Outer { background:{outer}; }
 QWidget#Panel { background:{panel}; border:1px solid {panelBorder}; border-radius:16px; }
 QLabel { color:{text}; background:transparent; }
@@ -109,19 +138,7 @@ QSpinBox[role="lcd"]:disabled { background:{control}; color:{label}; border-colo
 
 QDialog { background:{panel}; }
 QDialog QLabel { color:{text}; }
-QDialog QLineEdit, QDialog QSpinBox, QDialog QComboBox {
-    background:{input}; color:{text};
-    border:1px solid {controlBorder}; border-radius:4px; padding:4px 6px; min-height:24px; min-width:180px;
-    selection-background-color:{accent}; selection-color:#FFFFFF;
-}
 QDialog QPushButton { max-width:4000px; min-width:72px; }
-QListView#CompleterPopup {
-    background:{panel}; color:{text}; border:1px solid {panelBorder}; padding:4px; outline:0;
-}
-QListView#CompleterPopup::item { padding:6px 8px; border-radius:4px; }
-QListView#CompleterPopup::item:selected, QListView#CompleterPopup::item:hover { background:{accent}; color:#FFFFFF; }
-QComboBox QAbstractItemView { background:{panel}; color:{text}; selection-background-color:{accent}; selection-color:#FFFFFF; border:1px solid {panelBorder}; }
-
 QCheckBox { spacing:10px; color:{text}; background:transparent; }
 QCheckBox:checked, QCheckBox:disabled { color:{textDone}; }
 QCheckBox::indicator {
@@ -147,15 +164,12 @@ QPushButton:disabled { color:{textDone}; }
 QPushButton#Done { background:{accent}; border:none; color:#FFFFFF; }
 QPushButton#Done:hover { background:#F06A3F; }
 QPushButton#Done:disabled { background:{track}; color:{textDone}; }
-QPushButton#NewTask, QPushButton#MiniBtn, QPushButton#ThemeBtn {
+QPushButton#NewTask, QPushButton#MiniBtn {
     background:transparent; border:none; color:{label};
     min-width:0; max-width:4000px; min-height:0; max-height:4000px; text-align:left;
 }
-QPushButton#NewTask:hover, QPushButton#MiniBtn:hover, QPushButton#ThemeBtn:hover { color:{accent}; }
+QPushButton#NewTask:hover, QPushButton#MiniBtn:hover { color:{accent}; }
 QPushButton#MiniBtn[inRoom="true"] { background:{accent}; color:#FFFFFF; border-color:{accent}; }
-QPushButton#ThemeBtn::menu-indicator { width:0; image:none; }
-QMenu::indicator:checked { width:8px; height:8px; border-radius:4px; background:{accent}; margin-left:6px; }
-
 QPushButton#DeleteBtn {
     background:transparent; border:none; color:{label}; font-size:12px;
     min-width:20px; max-width:20px; min-height:20px; max-height:20px; border-radius:10px;
@@ -185,23 +199,6 @@ QLabel[role="tag"], QLabel[role="tagHard"] {
 QLabel[role="tag"]     { background:{track}; color:{label}; }
 QLabel[role="tagHard"] { background:rgba(232, 87, 42, 0.18); color:{accent}; }
 
-QDialog QPushButton#Segment {
-    min-width:64px; max-width:4000px; min-height:30px; max-height:30px;
-    background:{control}; color:{text}; border:1px solid {controlBorder}; border-radius:0;
-}
-QDialog QPushButton#Segment[pos="first"] { border-top-left-radius:6px; border-bottom-left-radius:6px; }
-QDialog QPushButton#Segment[pos="mid"]   { border-left:none; }
-QDialog QPushButton#Segment[pos="last"]  { border-left:none; border-top-right-radius:6px; border-bottom-right-radius:6px; }
-QDialog QPushButton#Segment:checked      { background:{accent}; color:#FFFFFF; border-color:{accent}; }
-
-QFrame#SuggestBox { background:{control}; border:1px solid {panelBorder}; border-radius:10px; }
-QLabel#SuggestTitle { color:{accent}; font-size:16px; font-weight:bold; }
-QDialog QPushButton#Choice {
-    min-width:110px; max-width:4000px; min-height:30px; max-height:30px; padding:0 12px;
-    background:transparent; color:{text}; border:1px solid {controlBorder}; border-radius:6px;
-}
-QDialog QPushButton#Choice:checked { background:{accent}; color:#FFFFFF; border-color:{accent}; }
-
 QWidget#TaskItem { background:transparent; }
 QPushButton#BreakBtn {
     background:transparent; color:{text}; border:1px solid {controlBorder}; border-radius:14px;
@@ -216,24 +213,11 @@ QScrollArea, QScrollArea > QWidget > QWidget { background:transparent; border:no
 QScrollBar:vertical { background:transparent; width:8px; }
 QScrollBar::handle:vertical { background:{controlBorder}; border-radius:4px; min-height:24px; }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height:0; }
-)";
-    const QList<QPair<QString, QColor>> tokens = {
-        {"outer", t.outer}, {"panel", t.panel}, {"panelBorder", t.panelBorder},
-        {"track", t.track}, {"accent", t.accent},
-        {"lcd", t.lcd}, {"lcdText", t.lcdText}, {"lcdBorder", t.lcdBorder},
-        {"label", t.label}, {"text", t.text}, {"textDone", t.textDone},
-        {"control", t.control}, {"controlBorder", t.controlBorder},
-        {"controlHover", t.controlHover}, {"input", t.input},
-        {"handle", t.handle}, {"handleBorder", t.handleBorder},
-        {"overBg", t.overBg},
-    };
-    for (const auto &kv : tokens)
-        s.replace("{" + kv.first + "}", kv.second.name());
-    return s;
+)");
 }
 
 // 主題對應的 logo（放在 resources.qrc，1024×1024 高畫質版，需要多大由程式縮放）
-inline QString logoPath(int /*size*/ = 1024) {
+inline QString logoPath() {
     return isDark() ? ":/icons/logo_dark.png" : ":/icons/logo_light.png";
 }
 

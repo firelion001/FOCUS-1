@@ -10,7 +10,7 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets Sql Network)
 
 set(SOURCES
     main.cpp
-    MainWindow.h MainWindow.cpp
+    MainWindow.h MainWindow.cpp AddTask.cpp Settings.cpp
     CountdownTimer.h CountdownTimer.cpp
     RingWidget.h RingWidget.cpp
     TaskItem.h TaskItem.cpp

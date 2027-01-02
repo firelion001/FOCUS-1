@@ -24,12 +24,8 @@ inline Lang systemLang() {
 
 // 語言選單上顯示的名稱（固定用該語言本身的寫法，不管目前介面是哪種語言）
 inline QString nativeName(Lang l) {
-    switch (l) {
-    case Zh: return QStringLiteral("繁體中文");
-    case En: return QStringLiteral("English");
-    case Id: return QStringLiteral("Bahasa Indonesia");
-    }
-    return {};
+    static const QString names[] = {"繁體中文", "English", "Bahasa Indonesia"};
+    return names[l];
 }
 
 using Row = std::array<QString, 3>;   // { 中文, English, Indonesia }
@@ -42,7 +38,6 @@ inline const QHash<QString, Row> &table() {
         {"miniTip",      {"開啟置頂小視窗（雙擊小視窗可回到這裡）",
                           "Open the always-on-top mini timer (double-click it to come back)",
                           "Buka pengatur waktu mini di atas jendela lain (klik dua kali untuk kembali)"}},
-        {"menuSystem",   {"跟隨系統", "Follow system", "Ikuti sistem"}},
         {"menuLight",    {"淺色", "Light", "Terang"}},
         {"menuDark",     {"深色", "Dark", "Gelap"}},
 
@@ -124,19 +119,13 @@ inline const QHash<QString, Row> &table() {
 
         // ---- 新增任務視窗 ----
         {"addTitle",     {"新增任務", "New task", "Tugas baru"}},
-        {"taskName",     {"任務：", "Task:", "Tugas:"}},
         {"namePh",       {"例如：機統習題（打字會出現做過的任務）", "e.g. Statistics homework (past tasks pop up as you type)",
                           "contoh: Tugas Statistika (tugas sebelumnya akan muncul saat mengetik)"}},
-        {"detail",       {"這次要做：", "This time:", "Bagian ini:"}},
         {"detailPh",     {"例如：Ch5 習題 1–10（可不填）", "e.g. Ch5 exercises 1–10 (optional)",
                           "contoh: Bab 5 soal 1–10 (opsional)"}},
-        {"myEstimate",   {"我預估：", "My estimate:", "Perkiraan saya:"}},
-        {"difficulty",   {"難度：", "Difficulty:", "Tingkat:"}},
         {"diffEasy",     {"簡單", "Easy", "Mudah"}},
         {"diffNormal",   {"普通", "Normal", "Sedang"}},
         {"diffHard",     {"困難", "Hard", "Sulit"}},
-        {"sugTitle",     {"建議 %1 分", "Suggested: %1 min", "Saran: %1 mnt"}},
-        {"sugRange",     {"（%1–%2 分）", " (%1–%2 min)", " (%1–%2 mnt)"}},
         {"lineUser",     {"你的預估 %1 分 × %2 %3 = %4 分", "Your estimate %1 min × %2 %3 = %4 min",
                           "Perkiraan Anda %1 mnt × %2 %3 = %4 mnt"}},
         {"learned",      {"（倍率從你的紀錄學來）", " (rate learned from your records)", " (rasio dipelajari dari catatan Anda)"}},
@@ -146,17 +135,12 @@ inline const QHash<QString, Row> &table() {
                           "Bobot berdasarkan jumlah catatan: catatan %1%, perkiraan Anda %2%"}},
         {"lineNoHistory",{"還沒有這個任務的紀錄，先依難度調整你的預估", "No records for this task yet — adjusted by difficulty only",
                           "Belum ada catatan untuk tugas ini — hanya disesuaikan berdasarkan tingkat kesulitan"}},
-        {"useSuggest",   {"使用 %1 分", "Use %1 min", "Menggunakan %1 mnt"}},
-        {"keepMine",     {"維持我的 %1 分", "Keep my %1 min", "Mempertahankan %1 mnt"}},
         {"colDiff",      {"難度", "Difficulty", "Tingkat"}},
         {"timesDone",    {"%1 次", "%1×", "%1×"}},
-        {"estimate",     {"預估時間：", "Estimate:", "Perkiraan:"}},
-        {"minSuffix",    {" 分鐘", " min", " menit"}},
         {"add",          {"新增", "Add", "Tambah"}},
         {"cancel",       {"取消", "Cancel", "Batal"}},
 
         // ---- 刪除確認 ----
-        {"delConfirm",   {"確定要刪除「%1」嗎？", "Delete \"%1\"?", "Hapus \"%1\"?"}},
         {"delRunning",   {"這個任務正在計時，刪除後計時會停止，時間不會被記錄。",
                           "This task is being timed. Deleting it stops the timer and the time won't be recorded.",
                           "Waktu tugas ini sedang dihitung. Jika dihapus, pengatur waktu akan berhenti dan waktunya tidak akan dicatat."}},
@@ -228,16 +212,9 @@ inline const QHash<QString, Row> &table() {
                           "Semua riwayat, termasuk contoh, akan dihapus. Tidak bisa dibatalkan."}},
         {"clear",        {"清除", "Clear", "Hapus"}},
         {"done",         {"完成", "Done", "Selesai"}},
-        {"version",      {"FOCUS-1 v1.0 · 第 4 組", "FOCUS-1 v1.0 · Group 4", "FOCUS-1 v1.0 · Kelompok 4"}},
+        {"version",      {"FOCUS-1 v2.03 · 第 4 組", "FOCUS-1 v2.03 · Group 4", "FOCUS-1 v2.03 · Kelompok 4"}},
         // ---- 設定視窗 ----
         {"settingsTitle",{"設定", "Settings", "Pengaturan"}},
-        {"language",     {"語言：", "Language:", "Bahasa:"}},
-        {"demoData",     {"示範資料：", "Demo data:", "Data contoh:"}},
-        {"demoCheck",    {"載入本學期範例紀錄", "Load this semester's sample records", "Muat catatan contoh semester ini"}},
-        {"demoNote",     {"9 科、36 筆讀書紀錄，可用來看歷史紀錄和智慧預估。關掉時只會刪除範例，不影響你自己的紀錄。",
-                          "36 study records across 9 courses, for trying History and smart estimates. Turning it off removes only the samples, never your own records.",
-                          "36 catatan belajar dari 9 mata kuliah untuk mencoba Riwayat dan perkiraan pintar. Jika dinonaktifkan, hanya data contoh yang dihapus, bukan catatan Anda."}},
-        {"appearance",   {"外觀：", "Appearance:", "Tampilan:"}},
         {"langSystem",   {"跟隨系統", "Follow system", "Ikuti sistem"}},
         {"close",        {"關閉", "Close", "Tutup"}},
     };
@@ -249,6 +226,9 @@ inline QString tr(const char *key) {
     if (it == table().constEnd()) return QString::fromLatin1(key);   // 找不到就直接顯示 key，方便除錯
     return (*it)[current()];
 }
+
+// 難度名稱：1 簡單、2 普通、3 困難
+inline QString difficulty(int d) { return tr(d == 1 ? "diffEasy" : d == 3 ? "diffHard" : "diffNormal"); }
 
 } // namespace I18n
 
